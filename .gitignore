@@ -1,0 +1,20 @@
+# Compiled binaries (upload dist/WirelessUP.exe to GitHub Releases instead)
+dist/
+build/
+*.spec
+*.exe
+*.zip
+
+# Personal transfer folders & local runtime state
+From HP/
+config.json
+.wirelessup_state.json
+docs/
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.vscode/
+*.log

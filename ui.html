@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WirelessUP</title>
+<style>
+:root {
+  --bg: #0e0e10;
+  --surface: #16161a;
+  --surface-2: #1c1c21;
+  --border: #27272d;
+  --text: #ececef;
+  --muted: #8b8b96;
+  --primary: #f4f4f6;
+  --primary-ink: #0e0e10;
+  --ok: #34d399;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 12px 16px;
+}
+.topbar-in {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
+.status.live .dot { background: var(--ok); }
+.status.live { color: var(--text); }
+
+.wrap {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.muted { font-size: 13px; color: var(--muted); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover { border-color: #3f3f46; }
+.btn:active { opacity: 0.82; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-danger { color: #f87171; border-color: #3f1d1d; background: #1c1112; }
+.btn-full { width: 100%; padding: 10px 14px; }
+
+/* QR */
+.qr-grid { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.qr-frame { background: #fff; padding: 6px; border-radius: 8px; line-height: 0; flex-shrink: 0; }
+.qr-frame svg { width: 148px; height: 148px; display: block; }
+.qr-info { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px; }
+.url-row { display: flex; gap: 6px; align-items: center; }
+.url-box {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ip-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Folder path rows */
+.path-rows { display: flex; flex-direction: column; gap: 8px; }
+.path-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.path-meta { flex: 1; min-width: 0; }
+.path-tag { font-size: 11px; color: var(--muted); }
+.path-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* Upload zone */
+.drop {
+  display: block;
+  border: 1px dashed #3f3f46;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop.over { border-color: var(--text); background: var(--surface-2); }
+.drop input { display: none; }
+.drop-title { font-weight: 600; font-size: 14px; margin-bottom: 3px; }
+.prog-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.prog-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 9px 10px;
+}
+.prog-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 6px; }
+.prog-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-stat {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.bar { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--ok); width: 0%; transition: width 0.1s linear; }
+.hint {
+  display: none;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid #452a0c;
+  background: #1a1308;
+  color: #e5b869;
+  font-size: 12px;
+}
+
+/* File lists */
+.list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.row.clickable { cursor: pointer; }
+.row.clickable:hover { border-color: #3f3f46; }
+.badge {
+  width: 36px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+.row-info { flex: 1; min-width: 0; }
+.row-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.row-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.crumb { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--text); text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.empty { text-align: center; padding: 18px; color: var(--muted); font-size: 13px; }
+.footer {
+  max-width: 680px;
+  margin: 12px auto 28px;
+  padding: 0 16px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #63636e;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">WirelessUP</div>
+    <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Menghubungkan</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- LAPTOP: QR -->
+  <section class="card hidden" id="laptop-qr-card">
+    <div class="card-head"><span class="label">Sambungkan HP</span></div>
+    <div class="qr-grid">
+      <div class="qr-frame" id="qr-box"></div>
+      <div class="qr-info">
+        <div class="url-row">
+          <div class="url-box" id="active-url">-</div>
+          <button class="btn btn-sm" id="copy-url-btn" onclick="copyActiveUrl(this)">Salin</button>
+        </div>
+        <div class="ip-tabs" id="ip-tabs"></div>
+        <p class="muted">Scan QR dari kamera HP di WiFi, Hotspot, atau USB Tethering yang sama.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LAPTOP: Folder settings -->
+  <section class="card hidden" id="laptop-dir-card">
+    <div class="card-head"><span class="label">Lokasi Folder</span></div>
+    <div class="path-rows">
+      <div class="path-row">
+        <div class="path-meta">
+          <div class="path-tag">Masuk (HP → Laptop)</div>
+          <div class="path-val" id="receive-dir-val">-</div>
+        </div>
+        <button class="btn btn-sm" onclick="pickDir('receive', this)">Ubah</button>
+      </div>
+      <div class="path-row">
+        <div class="path-meta">
+          <div class="path-tag">Dibagikan (Laptop → HP)</div>
+          <div class="path-val" id="share-dir-val">-</div>
+        </div>
+        <button class="btn btn-sm" onclick="pickDir('share', this)">Ubah</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LAPTOP: Pick individual files -->
+  <section class="card hidden" id="laptop-push-card">
+    <div class="card-head"><span class="label">Kirim ke HP</span></div>
+    <button class="btn btn-primary btn-full" id="pick-local-btn" onclick="pickLocalFiles()">Pilih file dari laptop</button>
+  </section>
+
+  <!-- INBOX (Pushed files) -->
+  <section class="card hidden" id="inbox-card">
+    <div class="card-head">
+      <span class="label" id="inbox-title">Dari Laptop</span>
+      <button class="btn btn-sm btn-danger hidden" id="clear-inbox-btn" onclick="clearInbox()">Kosongkan</button>
+    </div>
+    <ul class="list" id="inbox-list"></ul>
+  </section>
+
+  <!-- PHONE: Upload -->
+  <section class="card hidden" id="phone-upload-card">
+    <div class="card-head"><span class="label">Kirim ke Laptop</span></div>
+    <label class="drop" id="drop-zone">
+      <input type="file" id="phone-file-input" multiple>
+      <div class="drop-title">Pilih file untuk dikirim</div>
+      <div class="muted">Upload paralel otomatis, bisa dilanjutkan jika terputus</div>
+    </label>
+    <div class="prog-list" id="prog-list"></div>
+    <div class="hint" id="speed-advisor"></div>
+  </section>
+
+  <!-- FOLDER BROWSER -->
+  <section class="card">
+    <div class="card-head">
+      <span class="label" id="browser-title">Folder</span>
+      <button class="btn btn-sm" onclick="loadDir(currentPath)">Muat ulang</button>
+    </div>
+    <div class="crumb" id="breadcrumb"></div>
+    <ul class="list" id="file-list"></ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>WirelessUP</span>
+  <span>-Lana Auburnwood</span>
+</footer>
+
+<script>
+const LOCAL_TOKEN = __LOCAL_TOKEN__;
+const IS_LOCAL = __IS_LOCAL__;
+const BROWSE_SCOPE = IS_LOCAL ? "receive" : "share";
+const CONCURRENCY = 4;
+const MAX_RETRIES = 3;
+
+let CHUNK_SIZE = 8 * 1024 * 1024;
+let currentPath = "";
+let serverInfo = null;
+let activeUrl = "";
+let lastInboxIds = new Set();
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function fmtSize(bytes) {
+  if (bytes == null) return "";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0, v = bytes;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i ? v.toFixed(1) : v) + " " + u[i];
+}
+
+function fmtEta(sec) {
+  if (!isFinite(sec) || sec < 0) return "";
+  if (sec < 60) return Math.ceil(sec) + "d";
+  return `${Math.floor(sec / 60)}m ${Math.ceil(sec % 60)}d`;
+}
+
+function extBadge(name) {
+  const parts = String(name).split(".");
+  if (parts.length < 2) return "FILE";
+  return parts.pop().slice(0, 4).toUpperCase();
+}
+
+function showEl(id, on) {
+  document.getElementById(id).classList.toggle("hidden", !on);
+}
+
+async function initApp() {
+  if (IS_LOCAL) {
+    showEl("laptop-qr-card", true);
+    showEl("laptop-dir-card", true);
+    showEl("laptop-push-card", true);
+    showEl("clear-inbox-btn", true);
+    document.getElementById("inbox-title").textContent = "Sedang Dibagikan ke HP";
+    document.getElementById("browser-title").textContent = "File Masuk (HP → Laptop)";
+  } else {
+    showEl("phone-upload-card", true);
+    document.getElementById("browser-title").textContent = "Folder Laptop";
+  }
+
+  await refreshInfo();
+  await Promise.all([loadInbox(false), loadDir("")]);
+  connectSSE();
+  bindPhoneUpload();
+}
+
+async function refreshInfo() {
+  try {
+    const res = await fetch("/api/info");
+    serverInfo = await res.json();
+    if (serverInfo.chunk_size) CHUNK_SIZE = serverInfo.chunk_size;
+    if (IS_LOCAL) {
+      document.getElementById("receive-dir-val").textContent = serverInfo.receive_dir || "-";
+      document.getElementById("share-dir-val").textContent = serverInfo.share_dir || "-";
+      renderQr(activeUrl && serverInfo.urls.includes(activeUrl) ? activeUrl : serverInfo.urls[0]);
+    }
+  } catch (_) {}
+}
+
+function renderQr(url) {
+  if (!serverInfo) return;
+  activeUrl = url || "";
+  document.getElementById("active-url").textContent = activeUrl;
+  document.getElementById("qr-box").innerHTML = (serverInfo.qr_svgs && serverInfo.qr_svgs[activeUrl]) || "";
+  const tabs = document.getElementById("ip-tabs");
+  if (serverInfo.urls.length > 1) {
+    tabs.innerHTML = serverInfo.urls.map(u =>
+      `<button class="btn btn-sm ${u === activeUrl ? "btn-primary" : ""}" data-url="${esc(u)}" onclick="renderQr(this.dataset.url)">${esc(u.replace("http://", ""))}</button>`
+    ).join("");
+  } else {
+    tabs.innerHTML = "";
+  }
+}
+
+async function copyActiveUrl(btn) {
+  if (!activeUrl) return;
+  await copyText(activeUrl, btn);
+}
+
+async function copyText(text, btn) {
+  const old = btn.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Disalin";
+    setTimeout(() => btn.textContent = old, 1400);
+  } catch (_) {
+    prompt("Salin tautan:", text);
+  }
+}
+
+function connectSSE() {
+  const pill = document.getElementById("conn-pill");
+  const label = document.getElementById("conn-text");
+  const es = new EventSource("/api/events");
+  es.addEventListener("ready", () => {
+    pill.classList.add("live");
+    label.textContent = "Terhubung";
+  });
+  es.addEventListener("inbox", (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      renderInbox(data.items || [], true);
+    } catch (_) {}
+  });
+  es.addEventListener("config_changed", () => {
+    refreshInfo();
+    loadDir("");
+  });
+  es.addEventListener("files_changed", () => loadDir(currentPath));
+  es.onerror = () => {
+    pill.classList.remove("live");
+    label.textContent = "Menyambung ulang";
+  };
+}
+
+async function pickDir(target, btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Memilih...";
+  try {
+    const res = await fetch("/api/pick-dir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+      body: JSON.stringify({ target }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Gagal mengganti folder");
+    } else if (data.changed) {
+      document.getElementById("receive-dir-val").textContent = data.receive_dir;
+      document.getElementById("share-dir-val").textContent = data.share_dir;
+      loadDir("");
+    }
+  } catch (e) {
+    alert("Gagal membuka dialog folder: " + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function loadInbox(notifyNew) {
+  try {
+    const res = await fetch("/api/inbox");
+    const data = await res.json();
+    renderInbox(data.items || [], notifyNew);
+  } catch (_) {}
+}
+
+function renderInbox(items, notifyNew) {
+  const list = document.getElementById("inbox-list");
+  if (!items.length) {
+    showEl("inbox-card", false);
+    lastInboxIds = new Set();
+    return;
+  }
+  showEl("inbox-card", true);
+
+  if (notifyNew && !IS_LOCAL) {
+    const hasNew = items.some(it => !lastInboxIds.has(it.id));
+    if (hasNew && navigator.vibrate) navigator.vibrate(60);
+  }
+  lastInboxIds = new Set(items.map(it => it.id));
+
+  list.innerHTML = items.map(it => {
+    const fullUrl = window.location.origin + it.url;
+    const actions = IS_LOCAL
+      ? `<button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="removeInboxItem(this.dataset.id)">Hapus</button>`
+      : `<a class="btn btn-sm btn-primary" href="${it.url}" download="${esc(it.name)}">Unduh</a>
+         <button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
+    return `<li class="row">
+      <span class="badge">${esc(extBadge(it.name))}</span>
+      <div class="row-info">
+        <div class="row-name">${esc(it.name)}</div>
+        <div class="row-sub">${fmtSize(it.size)}</div>
+      </div>
+      <div class="row-acts">${actions}</div>
+    </li>`;
+  }).join("");
+}
+
+async function pickLocalFiles() {
+  const btn = document.getElementById("pick-local-btn");
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Memilih file...";
+  try {
+    const res = await fetch("/api/pick-local", {
+      method: "POST",
+      headers: { "X-Local-Token": LOCAL_TOKEN },
+    });
+    const data = await res.json();
+    if (data.items) renderInbox(data.items, false);
+  } catch (e) {
+    alert("Gagal membuka file picker: " + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function removeInboxItem(id) {
+  await fetch("/api/inbox?id=" + encodeURIComponent(id), {
+    method: "DELETE",
+    headers: { "X-Local-Token": LOCAL_TOKEN },
+  });
+}
+
+async function clearInbox() {
+  await fetch("/api/inbox", {
+    method: "DELETE",
+    headers: { "X-Local-Token": LOCAL_TOKEN },
+  });
+}
+
+async function loadDir(path) {
+  currentPath = path;
+  const res = await fetch(`/api/list?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(path)}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  renderBreadcrumb(data.path || "", data.root_name || "Root");
+  renderFiles(data.files || []);
+}
+
+function renderBreadcrumb(path, rootName) {
+  const el = document.getElementById("breadcrumb");
+  let html = `<a href="#" onclick="loadDir('');return false">${esc(rootName)}</a>`;
+  if (path) {
+    let acc = "";
+    for (const p of path.split("/")) {
+      acc += (acc ? "/" : "") + p;
+      html += ` <span>/</span> <a href="#" data-path="${esc(acc)}" onclick="loadDir(this.dataset.path);return false">${esc(p)}</a>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+function renderFiles(files) {
+  const el = document.getElementById("file-list");
+  if (!files.length) {
+    el.innerHTML = '<li class="empty">Belum ada file</li>';
+    return;
+  }
+  el.innerHTML = files.map(f => {
+    const fullPath = currentPath ? currentPath + "/" + f.name : f.name;
+    if (f.is_dir) {
+      return `<li class="row clickable" data-path="${esc(fullPath)}" onclick="loadDir(this.dataset.path)">
+        <span class="badge">DIR</span>
+        <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">Folder</div></div>
+      </li>`;
+    }
+    const dlUrl = `/api/download?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(fullPath)}`;
+    const fullUrl = window.location.origin + dlUrl;
+    const linkBtn = IS_LOCAL ? "" : `<button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
+    return `<li class="row">
+      <span class="badge">${esc(extBadge(f.name))}</span>
+      <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">${fmtSize(f.size)}</div></div>
+      <div class="row-acts">
+        <a class="btn btn-sm btn-primary" href="${dlUrl}" download="${esc(f.name)}">Unduh</a>
+        ${linkBtn}
+      </div>
+    </li>`;
+  }).join("");
+}
+
+function bindPhoneUpload() {
+  const input = document.getElementById("phone-file-input");
+  const zone = document.getElementById("drop-zone");
+  if (!input || !zone) return;
+
+  input.addEventListener("change", () => {
+    if (input.files && input.files.length) {
+      uploadFileList(Array.from(input.files));
+      input.value = "";
+    }
+  });
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("over");
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      uploadFileList(Array.from(e.dataTransfer.files));
+    }
+  });
+}
+
+async function uploadFileList(files) {
+  for (const file of files) {
+    await uploadParallelChunked(file);
+  }
+}
+
+async function uploadParallelChunked(file) {
+  const list = document.getElementById("prog-list");
+  const item = document.createElement("div");
+  item.className = "prog-item";
+  item.innerHTML = `
+    <div class="prog-top">
+      <span class="prog-name">${esc(file.name)} (${fmtSize(file.size)})</span>
+      <span class="prog-stat">Menyiapkan</span>
+    </div>
+    <div class="bar"><div class="bar-fill"></div></div>`;
+  list.prepend(item);
+
+  const statEl = item.querySelector(".prog-stat");
+  const fillEl = item.querySelector(".bar-fill");
+  const advisor = document.getElementById("speed-advisor");
+
+  const initRes = await fetch("/api/upload/init", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      path: "",
+      filename: file.name,
+      size: file.size,
+      last_modified: file.lastModified || 0,
+      chunk_size: CHUNK_SIZE,
+    }),
+  });
+  if (!initRes.ok) {
+    statEl.textContent = "Gagal memulai";
+    return;
+  }
+  const session = await initRes.json();
+  const receivedSet = new Set(session.received || []);
+  const pending = [];
+  let baseLoaded = 0;
+
+  for (let idx = 0; idx < session.total_chunks; idx++) {
+    const start = idx * session.chunk_size;
+    const end = Math.min(file.size, start + session.chunk_size);
+    if (receivedSet.has(idx)) {
+      baseLoaded += (end - start);
+    } else {
+      pending.push({ idx, start, end });
+    }
+  }
+
+  const inFlightBytes = new Map();
+  const startedAt = performance.now();
+  let newlyCompletedBytes = 0;
+
+  function updateProgress() {
+    let active = 0;
+    for (const v of inFlightBytes.values()) active += v;
+    const totalDone = Math.min(file.size, baseLoaded + newlyCompletedBytes + active);
+    const pct = file.size > 0 ? Math.min(100, (totalDone / file.size) * 100) : 100;
+    const elapsed = Math.max(0.1, (performance.now() - startedAt) / 1000);
+    const bps = (newlyCompletedBytes + active) / elapsed;
+    const mbps = bps / (1024 * 1024);
+    const eta = bps > 0 ? (file.size - totalDone) / bps : 0;
+
+    fillEl.style.width = pct.toFixed(1) + "%";
+    statEl.textContent = `${pct.toFixed(0)}% · ${mbps.toFixed(1)} MB/s · ${fmtEta(eta)}`;
+
+    if (newlyCompletedBytes + active > 16 * 1024 * 1024 && elapsed > 2 && mbps < 8) {
+      advisor.style.display = "block";
+      advisor.textContent =
+        `Kecepatan ${mbps.toFixed(1)} MB/s. Gunakan Hotspot 5 GHz atau USB Tethering agar transfer file besar lebih cepat.`;
+    }
+  }
+
+  async function sendChunkWithRetry(chunk) {
+    const slice = file.slice(chunk.start, chunk.end);
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          const url = `/api/upload/chunk?id=${encodeURIComponent(session.upload_id)}&index=${chunk.idx}&offset=${chunk.start}`;
+          xhr.open("PUT", url);
+          xhr.setRequestHeader("Content-Type", "application/octet-stream");
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              inFlightBytes.set(chunk.idx, e.loaded);
+              updateProgress();
+            }
+          };
+          xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error("HTTP " + xhr.status)));
+          xhr.onerror = () => reject(new Error("Network error"));
+          xhr.send(slice);
+        });
+        inFlightBytes.delete(chunk.idx);
+        newlyCompletedBytes += (chunk.end - chunk.start);
+        updateProgress();
+        return;
+      } catch (err) {
+        inFlightBytes.delete(chunk.idx);
+        if (attempt === MAX_RETRIES) throw err;
+        await new Promise(r => setTimeout(r, attempt * 1000));
+      }
+    }
+  }
+
+  let cursor = 0;
+  const workerCount = Math.min(CONCURRENCY, Math.max(1, pending.length));
+  try {
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (cursor < pending.length) {
+        const next = pending[cursor++];
+        await sendChunkWithRetry(next);
+      }
+    }));
+
+    const compRes = await fetch("/api/upload/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upload_id: session.upload_id }),
+    });
+    if (!compRes.ok) throw new Error("Finalize gagal");
+
+    const elapsed = Math.max(0.1, (performance.now() - startedAt) / 1000);
+    const avgMb = (file.size / (1024 * 1024)) / elapsed;
+    fillEl.style.width = "100%";
+    statEl.textContent = `Selesai · ${avgMb.toFixed(1)} MB/s`;
+  } catch (_) {
+    statEl.textContent = "Terputus — pilih ulang file untuk melanjutkan";
+  }
+}
+
+initApp();
+</script>
+</body>
+</html>
