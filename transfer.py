@@ -9,7 +9,9 @@ import os
 import queue
 import secrets
 import threading
+import time
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 STREAM_BUF_SIZE = 4 * 1024 * 1024      # 4 MB zero-alloc streaming buffer
@@ -50,7 +52,7 @@ def is_dir_writable(path: Path) -> bool:
         return False
 
 
-def load_config(config_path: Path, default_dir: Path) -> dict[str, str]:
+def load_config(config_path: Path, default_dir: Path) -> dict:
     """Load portable config; fall back to default_dir if paths do not exist on this PC."""
     fallback = str(default_dir.resolve())
     raw: dict = {}
@@ -70,18 +72,45 @@ def load_config(config_path: Path, default_dir: Path) -> dict[str, str]:
                 return str(p.resolve())
         return fallback
 
+    lang = str(raw.get("lang", "en")).lower()
+    if lang not in ("en", "zh", "ko", "id"):
+        lang = "en"
+    open_mode = str(raw.get("open_app_mode", "explorer")).lower()
+    if open_mode not in ("explorer", "default_app", "custom"):
+        open_mode = "explorer"
+
     return {
         "receive_dir": valid_dir("receive_dir"),
         "share_dir": valid_dir("share_dir"),
         "last_pick_dir": valid_dir("last_pick_dir"),
+        "auto_copy_clipboard": bool(raw.get("auto_copy_clipboard", True)),
+        "auto_push_clipboard": bool(raw.get("auto_push_clipboard", True)),
+        "auto_open_received": bool(raw.get("auto_open_received", True)),
+        "open_app_mode": open_mode,
+        "open_app_path": str(raw.get("open_app_path", "")).strip(),
+        "drag_enabled": bool(raw.get("drag_enabled", True)),
+        "lang": lang,
     }
 
 
-def save_config(config_path: Path, data: dict[str, str]) -> None:
+def save_config(config_path: Path, data: dict) -> None:
+    lang = str(data.get("lang", "en")).lower()
+    if lang not in ("en", "zh", "ko", "id"):
+        lang = "en"
+    open_mode = str(data.get("open_app_mode", "explorer")).lower()
+    if open_mode not in ("explorer", "default_app", "custom"):
+        open_mode = "explorer"
     payload = {
         "receive_dir": str(data.get("receive_dir", "")),
         "share_dir": str(data.get("share_dir", "")),
         "last_pick_dir": str(data.get("last_pick_dir", "")),
+        "auto_copy_clipboard": bool(data.get("auto_copy_clipboard", True)),
+        "auto_push_clipboard": bool(data.get("auto_push_clipboard", True)),
+        "auto_open_received": bool(data.get("auto_open_received", True)),
+        "open_app_mode": open_mode,
+        "open_app_path": str(data.get("open_app_path", "")).strip(),
+        "drag_enabled": bool(data.get("drag_enabled", True)),
+        "lang": lang,
     }
     try:
         config_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -328,4 +357,150 @@ class ChunkedUploadManager:
         with self._guard:
             self._locks.pop(upload_id, None)
 
-        return {"saved": dest.name, "size": expected_size}
+        return {"saved": dest.name, "size": expected_size, "rel_path": meta["rel_path"]}
+
+
+class ClipboardStore:
+    """Thread-safe 2-way text/link clipboard history."""
+
+    def __init__(self, max_items: int = 30) -> None:
+        self._lock = threading.Lock()
+        self._max_items = max_items
+        self._items: list[dict] = []
+
+    def add(self, text: str, source: str = "laptop") -> dict:
+        clean = text.strip()
+        if not clean:
+            raise ValueError("Teks kosong")
+        if len(clean) > 65536:
+            raise ValueError("Teks terlalu panjang (maks 64 KB)")
+        is_url = clean.startswith(("http://", "https://")) and " " not in clean
+        with self._lock:
+            if self._items and self._items[0].get("kind", "text") == "text" and self._items[0]["text"] == clean:
+                return dict(self._items[0])
+            item = {
+                "id": secrets.token_urlsafe(6),
+                "kind": "text",
+                "text": clean,
+                "source": source,
+                "is_url": is_url,
+                "ts": int(time.time()),
+            }
+            self._items.insert(0, item)
+            del self._items[self._max_items :]
+            return dict(item)
+
+    def add_image(self, name: str, url: str, size: int, digest: str = "", source: str = "laptop") -> dict:
+        with self._lock:
+            if digest and self._items and self._items[0].get("digest") == digest:
+                return dict(self._items[0])
+            item = {
+                "id": secrets.token_urlsafe(6),
+                "kind": "image",
+                "text": name,
+                "name": name,
+                "url": url,
+                "size": int(size),
+                "digest": digest,
+                "source": source,
+                "is_url": False,
+                "ts": int(time.time()),
+            }
+            self._items.insert(0, item)
+            del self._items[self._max_items :]
+            return dict(item)
+
+    def list_items(self) -> list[dict]:
+        with self._lock:
+            return [dict(it) for it in self._items]
+
+    def remove(self, item_id: str) -> bool:
+        with self._lock:
+            before = len(self._items)
+            self._items = [it for it in self._items if it["id"] != item_id]
+            return len(self._items) != before
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
+
+class ShelfQueue:
+    """Staging queue for collecting files/folders across directories before sending together."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: dict[str, Path] = {}
+
+    def add_paths(self, paths: list[Path]) -> list[dict]:
+        added = []
+        with self._lock:
+            for raw_path in paths:
+                p = Path(raw_path).resolve()
+                if not p.exists():
+                    continue
+                existing = next((t for t, ep in self._items.items() if ep == p), None)
+                token = existing or secrets.token_urlsafe(6)
+                self._items[token] = p
+                added.append(self._serialize(token, p))
+        return added
+
+    def list_items(self) -> list[dict]:
+        with self._lock:
+            stale = [t for t, p in self._items.items() if not p.exists()]
+            for t in stale:
+                self._items.pop(t, None)
+            return [self._serialize(t, p) for t, p in self._items.items()]
+
+    def pop_all_paths(self) -> list[Path]:
+        with self._lock:
+            paths = [p for p in self._items.values() if p.exists()]
+            self._items.clear()
+            return paths
+
+    def remove(self, item_id: str) -> bool:
+        with self._lock:
+            return self._items.pop(item_id, None) is not None
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
+    @staticmethod
+    def _serialize(token: str, path: Path) -> dict:
+        is_dir = path.is_dir()
+        return {
+            "id": token,
+            "name": path.name,
+            "path": str(path),
+            "is_dir": is_dir,
+            "size": None if is_dir else path.stat().st_size,
+        }
+
+
+def pack_paths_to_zip(paths: list[Path], dest_dir: Path, name_hint: str = "WirelessUP_pack") -> Path:
+    """Pack one or more files/folders into a single ZIP without compressing already-compressed media."""
+    valid = [Path(p).resolve() for p in paths if Path(p).exists()]
+    if not valid:
+        raise ValueError("Tidak ada file valid untuk dikemas")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    base_name = valid[0].stem if len(valid) == 1 else name_hint
+    safe_base = "".join(c if c not in '\\/:*?"<>|' else "_" for c in base_name).strip() or "pack"
+    out_zip = unique_dest_path(dest_dir, f"{safe_base}.zip")
+
+    # ponytail: ZIP_STORED for already-compressed media/archives avoids wasting CPU on GB videos.
+    stored_exts = {".mp4", ".mkv", ".mov", ".jpg", ".jpeg", ".png", ".webp", ".zip", ".7z", ".rar", ".mp3", ".m4a"}
+    with zipfile.ZipFile(out_zip, "w", allowZip64=True) as zf:
+        for src in valid:
+            if src.is_file():
+                comp = zipfile.ZIP_STORED if src.suffix.lower() in stored_exts else zipfile.ZIP_DEFLATED
+                zf.write(src, arcname=src.name, compress_type=comp)
+            elif src.is_dir():
+                for root_s, _, files in os.walk(src):
+                    root_p = Path(root_s)
+                    for fname in files:
+                        fp = root_p / fname
+                        rel = fp.relative_to(src.parent).as_posix()
+                        comp = zipfile.ZIP_STORED if fp.suffix.lower() in stored_exts else zipfile.ZIP_DEFLATED
+                        zf.write(fp, arcname=rel, compress_type=comp)
+    return out_zip

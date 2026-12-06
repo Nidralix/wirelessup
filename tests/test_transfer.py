@@ -146,6 +146,75 @@ class TestTransferCore(unittest.TestCase):
         self.assertEqual(fallback["share_dir"], str(default_dir.resolve()))
         self.assertEqual(fallback["last_pick_dir"], str(default_dir.resolve()))
 
+    def test_clipboard_store_url_detection_dedup_and_limit(self):
+        store = transfer.ClipboardStore(max_items=3)
+        a = store.add("https://example.com/file", source="laptop")
+        self.assertTrue(a["is_url"])
+        b = store.add("kode otp 482910", source="phone")
+        self.assertFalse(b["is_url"])
+        # Adding same text as latest deduplicates instead of flooding
+        b2 = store.add("kode otp 482910", source="phone")
+        self.assertEqual(b2["id"], b["id"])
+        self.assertEqual(len(store.list_items()), 2)
+
+        store.add("baris 3", source="laptop")
+        store.add("baris 4", source="laptop")
+        items = store.list_items()
+        self.assertEqual(len(items), 3)
+        self.assertEqual(items[0]["text"], "baris 4")
+        self.assertTrue(store.remove(items[0]["id"]))
+        store.clear()
+        self.assertEqual(store.list_items(), [])
+
+    def test_shelf_queue_and_pack_paths_to_zip(self):
+        import zipfile
+
+        f1 = self.external / "a.txt"
+        f1.write_bytes(b"hello-a")
+        sub = self.external / "folder_x"
+        sub.mkdir()
+        (sub / "b.txt").write_bytes(b"hello-b")
+
+        shelf = transfer.ShelfQueue()
+        added = shelf.add_paths([f1, sub])
+        self.assertEqual(len(added), 2)
+        self.assertTrue(any(it["is_dir"] for it in added))
+
+        paths = shelf.pop_all_paths()
+        self.assertEqual(len(paths), 2)
+        self.assertEqual(shelf.list_items(), [])
+
+        zip_path = transfer.pack_paths_to_zip(paths, self.root, name_hint="bundle")
+        self.assertTrue(zip_path.is_file() and zip_path.suffix == ".zip")
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            names = set(zf.namelist())
+            self.assertIn("a.txt", names)
+            self.assertIn("folder_x/b.txt", names)
+            self.assertEqual(zf.read("folder_x/b.txt"), b"hello-b")
+
+    def test_config_defaults_enable_auto_push_and_auto_open(self):
+        cfg_file = Path(self.tmp.name) / "fresh_cfg.json"
+        cfg = transfer.load_config(cfg_file, self.root)
+        self.assertTrue(cfg["auto_push_clipboard"])
+        self.assertTrue(cfg["auto_open_received"])
+        self.assertEqual(cfg["open_app_mode"], "explorer")
+        self.assertEqual(cfg["open_app_path"], "")
+
+        transfer.save_config(cfg_file, {
+            "receive_dir": str(self.root),
+            "share_dir": str(self.root),
+            "last_pick_dir": str(self.root),
+            "auto_push_clipboard": False,
+            "auto_open_received": True,
+            "open_app_mode": "custom",
+            "open_app_path": r"C:\Program Files\WinRAR\WinRAR.exe",
+        })
+        reloaded = transfer.load_config(cfg_file, self.root)
+        self.assertFalse(reloaded["auto_push_clipboard"])
+        self.assertTrue(reloaded["auto_open_received"])
+        self.assertEqual(reloaded["open_app_mode"], "custom")
+        self.assertEqual(reloaded["open_app_path"], r"C:\Program Files\WinRAR\WinRAR.exe")
+
 
 if __name__ == "__main__":
     unittest.main()
