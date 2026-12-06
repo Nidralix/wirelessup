@@ -322,6 +322,10 @@ class TestWirelessUPServer(unittest.TestCase):
         self.assertIn("/api/clipboard", html)
         self.assertIn("/api/shelf", html)
         self.assertIn("inline=1", html)
+        self.assertIn("/api/pick-open-app", html)
+        self.assertIn("/api/open-file", html)
+        self.assertIn("auto_open_received", html)
+        self.assertIn("open_app_mode", html)
         # Anti-slop invariants: no neon magenta accent, no emoji header clutter
         self.assertNotIn("#ec4899", html.lower())
         for slop_emoji in ("📡", "🚀", "📥", "📤", "📂", "📦", "⚠️", "👉", "🏠"):

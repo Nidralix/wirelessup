@@ -1,8 +1,11 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#16161a">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>WirelessUP</title>
 <style>
 :root {
@@ -39,12 +42,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 .brand { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.top-right { display: flex; align-items: center; gap: 10px; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
 .status.live .dot { background: var(--ok); }
 .status.live { color: var(--text); }
+.lang-sel {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
 
 .wrap {
   max-width: 680px;
@@ -66,6 +79,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 .label {
   font-size: 11px;
@@ -104,7 +118,6 @@ body {
 .btn-danger { color: #f87171; border-color: #3f1d1d; background: #1c1112; }
 .btn-full { width: 100%; padding: 10px 14px; }
 
-/* QR */
 .qr-grid { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .qr-frame { background: #fff; padding: 6px; border-radius: 8px; line-height: 0; flex-shrink: 0; }
 .qr-frame svg { width: 148px; height: 148px; display: block; }
@@ -126,7 +139,6 @@ body {
 }
 .ip-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 
-/* Folder path rows */
 .path-rows { display: flex; flex-direction: column; gap: 8px; }
 .path-row {
   display: flex;
@@ -149,7 +161,23 @@ body {
   margin-top: 2px;
 }
 
-/* Upload zone */
+.clip-form { display: flex; gap: 6px; margin-bottom: 10px; }
+.clip-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.clip-input:focus { outline: none; border-color: #52525b; }
+.clip-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.clip-text { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.clip-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; }
+
 .drop {
   display: block;
   border: 1px dashed #3f3f46;
@@ -177,20 +205,22 @@ body {
   color: var(--muted);
   flex-shrink: 0;
 }
-.bar { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
-.bar-fill { height: 100%; background: var(--ok); width: 0%; transition: width 0.1s linear; }
+.bar { height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.12s linear; }
 .hint {
   display: none;
   margin-top: 10px;
-  padding: 9px 11px;
+  padding: 8px 10px;
   border-radius: 7px;
-  border: 1px solid #452a0c;
-  background: #1a1308;
-  color: #e5b869;
+  border: 1px solid #451a03;
+  background: #1c1408;
+  color: #fbbf24;
   font-size: 12px;
 }
 
-/* File lists */
+.crumb { display: flex; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--text); text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
 .list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .row {
   display: flex;
@@ -204,29 +234,53 @@ body {
 .row.clickable { cursor: pointer; }
 .row.clickable:hover { border-color: #3f3f46; }
 .badge {
-  width: 36px;
-  height: 24px;
-  border-radius: 5px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--muted);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 6px;
   flex-shrink: 0;
-  text-transform: uppercase;
 }
 .row-info { flex: 1; min-width: 0; }
 .row-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-sub { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.row-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
 .row-acts { display: flex; gap: 6px; flex-shrink: 0; }
-.crumb { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.crumb a { color: var(--text); text-decoration: none; }
-.crumb a:hover { text-decoration: underline; }
-.empty { text-align: center; padding: 18px; color: var(--muted); font-size: 13px; }
+.empty { text-align: center; padding: 18px 8px; color: var(--muted); font-size: 13px; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+.modal-box {
+  width: 100%;
+  max-width: 720px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-body { padding: 14px; text-align: center; }
+.modal-body img, .modal-body video { max-width: 100%; max-height: 74vh; border-radius: 6px; }
+.modal-body audio { width: 100%; }
+.modal-body iframe { width: 100%; height: 72vh; border: none; background: #fff; border-radius: 6px; }
+
 .footer {
   max-width: 680px;
   margin: 12px auto 28px;
@@ -243,85 +297,137 @@ body {
 <header class="topbar">
   <div class="topbar-in">
     <div class="brand">WirelessUP</div>
-    <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Menghubungkan</span></div>
+    <div class="top-right">
+      <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting</span></div>
+      <select class="lang-sel" id="lang-sel" onchange="changeLang(this.value)" title="Language">
+        <option value="en">EN</option>
+        <option value="zh">中文</option>
+        <option value="ko">한국어</option>
+        <option value="id">ID</option>
+      </select>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
-  <!-- LAPTOP: QR -->
   <section class="card hidden" id="laptop-qr-card">
-    <div class="card-head"><span class="label">Sambungkan HP</span></div>
+    <div class="card-head"><span class="label" data-i18n="connect_phone">Connect Phone</span></div>
     <div class="qr-grid">
       <div class="qr-frame" id="qr-box"></div>
       <div class="qr-info">
         <div class="url-row">
           <div class="url-box" id="active-url">-</div>
-          <button class="btn btn-sm" id="copy-url-btn" onclick="copyActiveUrl(this)">Salin</button>
+          <button class="btn btn-sm" id="copy-url-btn" onclick="copyActiveUrl(this)" data-i18n="copy">Copy</button>
         </div>
         <div class="ip-tabs" id="ip-tabs"></div>
-        <p class="muted">Scan QR dari kamera HP di WiFi, Hotspot, atau USB Tethering yang sama.</p>
+        <p class="muted" data-i18n="qr_hint">Connect via Android app (1-tap discovery) or scan QR once. You can close this tab when using Tray + Ctrl+Drag.</p>
       </div>
     </div>
   </section>
 
-  <!-- LAPTOP: Folder settings -->
   <section class="card hidden" id="laptop-dir-card">
-    <div class="card-head"><span class="label">Lokasi Folder</span></div>
+    <div class="card-head"><span class="label" data-i18n="folders">Folder Paths</span></div>
     <div class="path-rows">
       <div class="path-row">
         <div class="path-meta">
-          <div class="path-tag">Masuk (HP → Laptop)</div>
+          <div class="path-tag" data-i18n="recv_dir_lbl">Incoming (Phone → PC)</div>
           <div class="path-val" id="receive-dir-val">-</div>
         </div>
-        <button class="btn btn-sm" onclick="pickDir('receive', this)">Ubah</button>
+        <button class="btn btn-sm" onclick="pickDir('receive', this)" data-i18n="change">Change</button>
       </div>
       <div class="path-row">
         <div class="path-meta">
-          <div class="path-tag">Dibagikan (Laptop → HP)</div>
+          <div class="path-tag" data-i18n="share_dir_lbl">Shared (PC → Phone)</div>
           <div class="path-val" id="share-dir-val">-</div>
         </div>
-        <button class="btn btn-sm" onclick="pickDir('share', this)">Ubah</button>
+        <button class="btn btn-sm" onclick="pickDir('share', this)" data-i18n="change">Change</button>
+      </div>
+      <div class="path-row" style="flex-wrap:wrap">
+        <div class="path-meta" style="min-width:190px">
+          <label class="chk" style="color:var(--text)"><input type="checkbox" id="auto-open-chk" onchange="toggleSetting('auto_open_received', this.checked)"><span data-i18n="auto_open_lbl">Auto-open received files</span></label>
+          <div class="path-val" id="open-app-val">File Explorer</div>
+        </div>
+        <div class="row-acts" style="flex-wrap:wrap">
+          <select class="lang-sel" id="open-mode-sel" onchange="onOpenModeChange(this.value)"></select>
+          <button class="btn btn-sm" type="button" onclick="pickOpenApp(this)" data-i18n="pick_app_btn">Choose .exe</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- LAPTOP: Pick individual files -->
   <section class="card hidden" id="laptop-push-card">
-    <div class="card-head"><span class="label">Kirim ke HP</span></div>
-    <button class="btn btn-primary btn-full" id="pick-local-btn" onclick="pickLocalFiles()">Pilih file dari laptop</button>
+    <div class="card-head"><span class="label" data-i18n="send_to_phone">Send to Phone</span></div>
+    <button class="btn btn-primary btn-full" id="pick-local-btn" onclick="pickLocalFiles()" data-i18n="pick_pc_files">Choose files from PC</button>
   </section>
 
-  <!-- INBOX (Pushed files) -->
+  <section class="card hidden" id="shelf-card">
+    <div class="card-head">
+      <span class="label" data-i18n="shelf_lbl">Staging Shelf</span>
+      <div class="row-acts">
+        <button class="btn btn-sm btn-primary" onclick="dispatchShelf(false)" data-i18n="send_all">Send all</button>
+        <button class="btn btn-sm" onclick="dispatchShelf(true)" data-i18n="zip_send">Zip &amp; Send</button>
+        <button class="btn btn-sm btn-danger" onclick="clearShelf()" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+    <ul class="list" id="shelf-list"></ul>
+  </section>
+
   <section class="card hidden" id="inbox-card">
     <div class="card-head">
-      <span class="label" id="inbox-title">Dari Laptop</span>
-      <button class="btn btn-sm btn-danger hidden" id="clear-inbox-btn" onclick="clearInbox()">Kosongkan</button>
+      <span class="label" id="inbox-title">From PC</span>
+      <button class="btn btn-sm btn-danger hidden" id="clear-inbox-btn" onclick="clearInbox()" data-i18n="clear">Clear</button>
     </div>
     <ul class="list" id="inbox-list"></ul>
   </section>
 
-  <!-- PHONE: Upload -->
   <section class="card hidden" id="phone-upload-card">
-    <div class="card-head"><span class="label">Kirim ke Laptop</span></div>
+    <div class="card-head"><span class="label" data-i18n="send_to_pc">Send to PC</span></div>
     <label class="drop" id="drop-zone">
       <input type="file" id="phone-file-input" multiple>
-      <div class="drop-title">Pilih file untuk dikirim</div>
-      <div class="muted">Upload paralel otomatis, bisa dilanjutkan jika terputus</div>
+      <div class="drop-title" data-i18n="pick_phone_files">Choose files to send</div>
+      <div class="muted" data-i18n="upload_hint">Automatic parallel chunked upload with resume</div>
     </label>
     <div class="prog-list" id="prog-list"></div>
     <div class="hint" id="speed-advisor"></div>
   </section>
 
-  <!-- FOLDER BROWSER -->
+  <section class="card" id="clipboard-card">
+    <div class="card-head">
+      <span class="label" data-i18n="clip_lbl">Clipboard &amp; Notes (Text / Image)</span>
+      <button class="btn btn-sm btn-danger hidden" id="clear-clip-btn" onclick="clearClipboard()" data-i18n="clear">Clear</button>
+    </div>
+    <form class="clip-form" onsubmit="return sendClipboardText(event)">
+      <input class="clip-input" id="clip-input" type="text" placeholder="Type/paste text, link, OTP, or paste an image..." autocomplete="off">
+      <label class="btn btn-sm" style="cursor:pointer" data-i18n="clip_img_btn">Image<input type="file" id="clip-img-in" accept="image/*" style="display:none" onchange="sendClipboardImageFile(this)"></label>
+      <button class="btn btn-primary" type="submit" data-i18n="send">Send</button>
+    </form>
+    <div class="clip-tools hidden" id="laptop-clip-tools">
+      <button class="btn btn-sm" type="button" onclick="pushLaptopClipboard(this)" data-i18n="push_pc_clip">Send PC Clipboard / Screenshot</button>
+      <label class="chk"><input type="checkbox" id="auto-push-chk" onchange="toggleSetting('auto_push_clipboard', this.checked)"><span data-i18n="auto_push_lbl">Auto-sync PC → Phone (Text &amp; Image)</span></label>
+      <label class="chk"><input type="checkbox" id="auto-copy-chk" onchange="toggleSetting('auto_copy_clipboard', this.checked)"><span data-i18n="auto_copy_lbl">Auto-copy incoming from Phone</span></label>
+    </div>
+    <ul class="list" id="clip-list"></ul>
+  </section>
+
   <section class="card">
     <div class="card-head">
       <span class="label" id="browser-title">Folder</span>
-      <button class="btn btn-sm" onclick="loadDir(currentPath)">Muat ulang</button>
+      <button class="btn btn-sm" onclick="loadDir(currentPath)" data-i18n="reload">Reload</button>
     </div>
     <div class="crumb" id="breadcrumb"></div>
     <ul class="list" id="file-list"></ul>
   </section>
 </main>
+
+<div class="modal hidden" id="preview-modal" onclick="if(event.target===this)closePreview()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span class="row-name" id="preview-title">Preview</span>
+      <button class="btn btn-sm" onclick="closePreview()" data-i18n="close">Close</button>
+    </div>
+    <div class="modal-body" id="preview-body"></div>
+  </div>
+</div>
 
 <footer class="footer">
   <span>WirelessUP</span>
@@ -334,19 +440,144 @@ const IS_LOCAL = __IS_LOCAL__;
 const BROWSE_SCOPE = IS_LOCAL ? "receive" : "share";
 const CONCURRENCY = 4;
 const MAX_RETRIES = 3;
+const PREVIEW_IMG = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+const PREVIEW_VID = new Set(["mp4", "webm"]);
+const PREVIEW_AUD = new Set(["mp3", "wav", "m4a", "ogg"]);
 
+const I18N = {
+  en: {
+    connecting: "Connecting", connected: "Connected", reconnecting: "Reconnecting",
+    connect_phone: "Connect Phone", copy: "Copy", copied: "Copied",
+    qr_hint: "Connect via Android app (1-tap discovery) or scan QR once. You can close this tab when using Tray + Ctrl+Drag.",
+    folders: "Folder Paths", recv_dir_lbl: "Incoming (Phone → PC)", share_dir_lbl: "Shared (PC → Phone)", change: "Change",
+    send_to_phone: "Send to Phone", pick_pc_files: "Choose files from PC",
+    shelf_lbl: "Staging Shelf", send_all: "Send all", zip_send: "Zip & Send", clear: "Clear",
+    inbox_local: "Shared to Phone", inbox_phone: "From PC",
+    browser_local: "Incoming Files (Phone → PC)", browser_phone: "PC Shared Folder",
+    send_to_pc: "Send to PC", pick_phone_files: "Choose files to send", upload_hint: "Automatic parallel chunked upload with resume",
+    clip_lbl: "Clipboard & Notes (Text / Image)", clip_ph: "Type/paste text, link, OTP, or paste an image...",
+    clip_img_btn: "Image", send: "Send", push_pc_clip: "Send PC Clipboard / Screenshot",
+    auto_push_lbl: "Auto-sync PC → Phone (Text & Image)", auto_copy_lbl: "Auto-copy incoming from Phone",
+    auto_open_lbl: "Auto-open received files", open_explorer: "File Explorer (Highlight file)",
+    open_default: "System Default App", open_custom: "Custom App (.exe)", pick_app_btn: "Choose .exe", open_local: "Open",
+    reload: "Reload", close: "Close", download: "Download", open: "Open", remove: "Remove",
+    no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
+    clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
+    preparing: "Preparing", done: "Done", failed_start: "Failed to start", interrupted: "Interrupted — re-select file to resume",
+  },
+  zh: {
+    connecting: "连接中", connected: "已连接", reconnecting: "重连中",
+    connect_phone: "连接手机", copy: "复制", copied: "已复制",
+    qr_hint: "可通过安卓 App 一键发现连接，或扫码连接。开启托盘 + Ctrl+拖拽 后可关闭此页面。",
+    folders: "文件夹路径", recv_dir_lbl: "接收目录 (手机 → 电脑)", share_dir_lbl: "共享目录 (电脑 → 手机)", change: "更改",
+    send_to_phone: "发送到手机", pick_pc_files: "选择电脑文件",
+    shelf_lbl: "暂存架", send_all: "全部发送", zip_send: "打包并发送", clear: "清空",
+    inbox_local: "正在分享给手机", inbox_phone: "来自电脑",
+    browser_local: "接收文件 (手机 → 电脑)", browser_phone: "电脑共享目录",
+    send_to_pc: "发送到电脑", pick_phone_files: "选择要发送的文件", upload_hint: "多线程分片并行上传，支持断点续传",
+    clip_lbl: "剪贴板与笔记 (文字 / 图片)", clip_ph: "输入或粘贴文字、链接、验证码，或直接粘贴图片...",
+    clip_img_btn: "图片", send: "发送", push_pc_clip: "发送电脑剪贴板 / 截图",
+    auto_push_lbl: "自动同步 电脑 → 手机 (文字与图片)", auto_copy_lbl: "自动写入手机发来的文字/图片到电脑剪贴板",
+    auto_open_lbl: "收到文件后自动打开", open_explorer: "资源管理器 (定位文件)",
+    open_default: "系统默认应用", open_custom: "自定义程序 (.exe)", pick_app_btn: "选择 .exe", open_local: "打开",
+    reload: "刷新", close: "关闭", download: "下载", open: "打开", remove: "删除",
+    no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
+    clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
+    preparing: "准备中", done: "完成", failed_start: "启动失败", interrupted: "传输中断 — 重新选择文件即可续传",
+  },
+  ko: {
+    connecting: "연결 중", connected: "연결됨", reconnecting: "재연결 중",
+    connect_phone: "휴대폰 연결", copy: "복사", copied: "복사됨",
+    qr_hint: "Android 앱에서 원탭 자동 검색으로 연결하거나 QR을 스캔하세요. 트레이 + Ctrl+드래그 사용 시 이 탭을 닫아도 됩니다.",
+    folders: "폴더 경로", recv_dir_lbl: "수신 폴더 (휴대폰 → PC)", share_dir_lbl: "공유 폴더 (PC → 휴대폰)", change: "변경",
+    send_to_phone: "휴대폰으로 보내기", pick_pc_files: "PC에서 파일 선택",
+    shelf_lbl: "임시 보관함", send_all: "모두 보내기", zip_send: "압축 후 보내기", clear: "비우기",
+    inbox_local: "휴대폰으로 공유 중", inbox_phone: "PC에서 받음",
+    browser_local: "수신 파일 (휴대폰 → PC)", browser_phone: "PC 공유 폴더",
+    send_to_pc: "PC로 보내기", pick_phone_files: "보낼 파일 선택", upload_hint: "자동 병렬 청크 업로드 및 이어 올리기 지원",
+    clip_lbl: "클립보드 및 메모 (텍스트 / 이미지)", clip_ph: "텍스트, 링크, OTP 입력 또는 이미지 붙여넣기...",
+    clip_img_btn: "이미지", send: "보내기", push_pc_clip: "PC 클립보드 / 스크린샷 보내기",
+    auto_push_lbl: "자동 동기화 PC → 휴대폰 (텍스트/이미지)", auto_copy_lbl: "휴대폰 클립보드(텍스트/이미지) PC 자동 복사",
+    auto_open_lbl: "수신 파일 자동 열기", open_explorer: "파일 탐색기 (파일 강조)",
+    open_default: "시스템 기본 앱", open_custom: "사용자 지정 앱 (.exe)", pick_app_btn: ".exe 선택", open_local: "열기",
+    reload: "새로고침", close: "닫기", download: "다운로드", open: "열기", remove: "삭제",
+    no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
+    clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
+    preparing: "준비 중", done: "완료", failed_start: "시작 실패", interrupted: "중단됨 — 파일을 다시 선택하면 이어서 전송됩니다",
+  },
+  id: {
+    connecting: "Menghubungkan", connected: "Terhubung", reconnecting: "Menyambung ulang",
+    connect_phone: "Sambungkan HP", copy: "Salin", copied: "Disalin",
+    qr_hint: "Hubungkan 1-klik lewat aplikasi Android atau scan QR sekali. Tab ini bisa ditutup saat memakai Tray + Ctrl+Drag.",
+    folders: "Lokasi Folder", recv_dir_lbl: "Masuk (HP → Laptop)", share_dir_lbl: "Dibagikan (Laptop → HP)", change: "Ubah",
+    send_to_phone: "Kirim ke HP", pick_pc_files: "Pilih file dari laptop",
+    shelf_lbl: "Rak Antrean", send_all: "Kirim semua", zip_send: "Zip & Kirim", clear: "Kosongkan",
+    inbox_local: "Sedang Dibagikan ke HP", inbox_phone: "Dari Laptop",
+    browser_local: "File Masuk (HP → Laptop)", browser_phone: "Folder Laptop",
+    send_to_pc: "Kirim ke Laptop", pick_phone_files: "Pilih file untuk dikirim", upload_hint: "Upload paralel otomatis, bisa dilanjutkan jika terputus",
+    clip_lbl: "Clipboard & Catatan (Teks / Gambar)", clip_ph: "Tempel teks, tautan, OTP, atau paste gambar...",
+    clip_img_btn: "Gambar", send: "Kirim", push_pc_clip: "Kirim Clipboard / Screenshot PC",
+    auto_push_lbl: "Auto-sync Laptop → HP (Teks & Gambar)", auto_copy_lbl: "Auto-salin teks/gambar dari HP ke Laptop",
+    auto_open_lbl: "Otomatis buka file masuk", open_explorer: "File Explorer (Sorot file)",
+    open_default: "Aplikasi Default Windows", open_custom: "Aplikasi Pilihan (.exe)", pick_app_btn: "Pilih .exe", open_local: "Buka",
+    reload: "Muat ulang", close: "Tutup", download: "Unduh", open: "Buka", remove: "Hapus",
+    no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
+    clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
+    preparing: "Menyiapkan", done: "Selesai", failed_start: "Gagal memulai", interrupted: "Terputus — pilih ulang file untuk melanjutkan",
+  },
+};
+
+let lang = localStorage.getItem("wup_lang") || "en";
+if (!I18N[lang]) lang = "en";
 let CHUNK_SIZE = 8 * 1024 * 1024;
 let currentPath = "";
 let serverInfo = null;
 let activeUrl = "";
 let lastInboxIds = new Set();
+let sseConnected = false;
+let cachedInbox = [];
+let cachedClips = [];
+let cachedShelf = [];
+let cachedFiles = [];
+
+function tr() { return I18N[lang] || I18N.en; }
+
+function applyLanguage() {
+  const d = tr();
+  document.documentElement.lang = lang;
+  document.getElementById("lang-sel").value = lang;
+  document.getElementById("clip-input").placeholder = d.clip_ph;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (!d[k]) return;
+    if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.nodeValue = d[k];
+    else el.textContent = d[k];
+  });
+  document.getElementById("inbox-title").textContent = IS_LOCAL ? d.inbox_local : d.inbox_phone;
+  document.getElementById("browser-title").textContent = IS_LOCAL ? d.browser_local : d.browser_phone;
+  document.getElementById("conn-text").textContent = sseConnected ? d.connected : d.connecting;
+  renderInbox(cachedInbox, false);
+  renderClipboard(cachedClips);
+  renderShelf(cachedShelf);
+  renderFiles(cachedFiles);
+  renderOpenAppControls();
+}
+
+async function changeLang(newLang) {
+  if (!I18N[newLang]) return;
+  lang = newLang;
+  localStorage.setItem("wup_lang", lang);
+  applyLanguage();
+  if (IS_LOCAL) {
+    try { await toggleSetting("lang", lang); } catch (_) {}
+  }
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
   }[ch]));
 }
-
 function fmtSize(bytes) {
   if (bytes == null) return "";
   const u = ["B", "KB", "MB", "GB", "TB"];
@@ -354,22 +585,26 @@ function fmtSize(bytes) {
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
   return (i ? v.toFixed(1) : v) + " " + u[i];
 }
-
 function fmtEta(sec) {
   if (!isFinite(sec) || sec < 0) return "";
-  if (sec < 60) return Math.ceil(sec) + "d";
-  return `${Math.floor(sec / 60)}m ${Math.ceil(sec % 60)}d`;
+  if (sec < 60) return Math.ceil(sec) + "s";
+  return `${Math.floor(sec / 60)}m ${Math.ceil(sec % 60)}s`;
 }
-
 function extBadge(name) {
   const parts = String(name).split(".");
-  if (parts.length < 2) return "FILE";
-  return parts.pop().slice(0, 4).toUpperCase();
+  return parts.length < 2 ? "FILE" : parts.pop().slice(0, 4).toUpperCase();
 }
-
-function showEl(id, on) {
-  document.getElementById(id).classList.toggle("hidden", !on);
+function previewKind(name) {
+  const parts = String(name).split(".");
+  if (parts.length < 2) return "";
+  const ext = parts.pop().toLowerCase();
+  if (PREVIEW_IMG.has(ext)) return "img";
+  if (PREVIEW_VID.has(ext)) return "vid";
+  if (PREVIEW_AUD.has(ext)) return "aud";
+  if (ext === "pdf") return "pdf";
+  return "";
 }
+function showEl(id, on) { document.getElementById(id).classList.toggle("hidden", !on); }
 
 async function initApp() {
   if (IS_LOCAL) {
@@ -377,17 +612,50 @@ async function initApp() {
     showEl("laptop-dir-card", true);
     showEl("laptop-push-card", true);
     showEl("clear-inbox-btn", true);
-    document.getElementById("inbox-title").textContent = "Sedang Dibagikan ke HP";
-    document.getElementById("browser-title").textContent = "File Masuk (HP → Laptop)";
+    showEl("clear-clip-btn", true);
+    showEl("laptop-clip-tools", true);
   } else {
     showEl("phone-upload-card", true);
-    document.getElementById("browser-title").textContent = "Folder Laptop";
   }
-
+  applyLanguage();
+  bindClipboardPaste();
   await refreshInfo();
-  await Promise.all([loadInbox(false), loadDir("")]);
+  await Promise.all([loadInbox(false), loadClipboard(), loadShelf(), loadDir("")]);
   connectSSE();
   bindPhoneUpload();
+}
+
+function bindClipboardPaste() {
+  const inp = document.getElementById("clip-input");
+  inp.addEventListener("paste", async (e) => {
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const it of items) {
+      if (it.type && it.type.startsWith("image/")) {
+        e.preventDefault();
+        const blob = it.getAsFile();
+        if (blob) await uploadClipImageBlob(blob, blob.name || "pasted.png");
+        return;
+      }
+    }
+  });
+}
+
+async function sendClipboardImageFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  await uploadClipImageBlob(f, f.name);
+  input.value = "";
+}
+
+async function uploadClipImageBlob(blob, name) {
+  await fetch("/api/clipboard/image", {
+    method: "POST",
+    headers: {
+      "Content-Type": blob.type || "image/png",
+      "X-File-Name": encodeURIComponent(name || "image.png"),
+    },
+    body: blob,
+  });
 }
 
 async function refreshInfo() {
@@ -395,12 +663,94 @@ async function refreshInfo() {
     const res = await fetch("/api/info");
     serverInfo = await res.json();
     if (serverInfo.chunk_size) CHUNK_SIZE = serverInfo.chunk_size;
+    if (serverInfo.lang && I18N[serverInfo.lang] && !localStorage.getItem("wup_lang")) {
+      lang = serverInfo.lang;
+      applyLanguage();
+    }
     if (IS_LOCAL) {
       document.getElementById("receive-dir-val").textContent = serverInfo.receive_dir || "-";
       document.getElementById("share-dir-val").textContent = serverInfo.share_dir || "-";
+      document.getElementById("auto-copy-chk").checked = Boolean(serverInfo.auto_copy_clipboard);
+      document.getElementById("auto-push-chk").checked = Boolean(serverInfo.auto_push_clipboard);
+      document.getElementById("auto-open-chk").checked = Boolean(serverInfo.auto_open_received);
+      renderOpenAppControls();
       renderQr(activeUrl && serverInfo.urls.includes(activeUrl) ? activeUrl : serverInfo.urls[0]);
     }
   } catch (_) {}
+}
+
+function renderOpenAppControls() {
+  if (!IS_LOCAL || !serverInfo) return;
+  const d = tr();
+  const sel = document.getElementById("open-mode-sel");
+  const valEl = document.getElementById("open-app-val");
+  if (!sel || !valEl) return;
+  const mode = serverInfo.open_app_mode || "explorer";
+  const customPath = serverInfo.open_app_path || "";
+  const apps = serverInfo.detected_apps || [];
+
+  const opts = [
+    { value: "explorer", label: d.open_explorer },
+    { value: "default_app", label: d.open_default },
+  ];
+  let matchedPreset = "";
+  for (const app of apps) {
+    const pv = "preset:" + app.path;
+    opts.push({ value: pv, label: app.name });
+    if (mode === "custom" && customPath && customPath.toLowerCase() === app.path.toLowerCase()) {
+      matchedPreset = pv;
+    }
+  }
+  if (mode === "custom" && customPath && !matchedPreset) {
+    const base = customPath.split(/[\\/]/).pop() || d.open_custom;
+    opts.push({ value: "custom", label: base });
+  }
+  sel.innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
+  sel.value = matchedPreset || (mode === "custom" && customPath ? "custom" : mode);
+
+  if (mode === "explorer") valEl.textContent = d.open_explorer;
+  else if (mode === "default_app") valEl.textContent = d.open_default;
+  else valEl.textContent = customPath || d.open_explorer;
+}
+
+async function onOpenModeChange(val) {
+  if (!IS_LOCAL) return;
+  let body;
+  if (val.startsWith("preset:")) {
+    body = { open_app_mode: "custom", open_app_path: val.slice(7) };
+  } else {
+    body = { open_app_mode: val };
+  }
+  await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+    body: JSON.stringify(body),
+  });
+  await refreshInfo();
+}
+
+async function pickOpenApp(btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/pick-open-app", {
+      method: "POST",
+      headers: { "X-Local-Token": LOCAL_TOKEN },
+    });
+    const data = await res.json();
+    if (res.ok && data.changed) await refreshInfo();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function openLocalFile(relPath) {
+  await fetch("/api/open-file", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+    body: JSON.stringify({ path: relPath, scope: BROWSE_SCOPE }),
+  });
 }
 
 function renderQr(url) {
@@ -418,51 +768,57 @@ function renderQr(url) {
   }
 }
 
-async function copyActiveUrl(btn) {
-  if (!activeUrl) return;
-  await copyText(activeUrl, btn);
-}
+async function copyActiveUrl(btn) { if (activeUrl) await copyText(activeUrl, btn); }
 
 async function copyText(text, btn) {
   const old = btn.textContent;
   try {
     await navigator.clipboard.writeText(text);
-    btn.textContent = "Disalin";
+    btn.textContent = tr().copied;
     setTimeout(() => btn.textContent = old, 1400);
   } catch (_) {
-    prompt("Salin tautan:", text);
+    prompt("Copy:", text);
   }
 }
+
+function openPreview(url, name) {
+  const kind = previewKind(name);
+  if (!kind) return;
+  const inlineUrl = url + (url.includes("?") ? "&inline=1" : "?inline=1");
+  document.getElementById("preview-title").textContent = name;
+  const body = document.getElementById("preview-body");
+  if (kind === "img") body.innerHTML = `<img src="${esc(inlineUrl)}" alt="${esc(name)}">`;
+  else if (kind === "vid") body.innerHTML = `<video src="${esc(inlineUrl)}" controls autoplay playsinline></video>`;
+  else if (kind === "aud") body.innerHTML = `<audio src="${esc(inlineUrl)}" controls autoplay></audio>`;
+  else if (kind === "pdf") body.innerHTML = `<iframe src="${esc(inlineUrl)}"></iframe>`;
+  showEl("preview-modal", true);
+}
+function closePreview() { document.getElementById("preview-body").innerHTML = ""; showEl("preview-modal", false); }
 
 function connectSSE() {
   const pill = document.getElementById("conn-pill");
   const label = document.getElementById("conn-text");
   const es = new EventSource("/api/events");
   es.addEventListener("ready", () => {
+    sseConnected = true;
     pill.classList.add("live");
-    label.textContent = "Terhubung";
+    label.textContent = tr().connected;
   });
-  es.addEventListener("inbox", (e) => {
-    try {
-      const data = JSON.parse(e.data);
-      renderInbox(data.items || [], true);
-    } catch (_) {}
-  });
-  es.addEventListener("config_changed", () => {
-    refreshInfo();
-    loadDir("");
-  });
+  es.addEventListener("inbox", (e) => { try { renderInbox(JSON.parse(e.data).items || [], true); } catch (_) {} });
+  es.addEventListener("clipboard", (e) => { try { renderClipboard(JSON.parse(e.data).items || []); } catch (_) {} });
+  es.addEventListener("shelf", (e) => { try { renderShelf(JSON.parse(e.data).items || []); } catch (_) {} });
+  es.addEventListener("config_changed", () => { refreshInfo(); loadDir(""); });
   es.addEventListener("files_changed", () => loadDir(currentPath));
   es.onerror = () => {
+    sseConnected = false;
     pill.classList.remove("live");
-    label.textContent = "Menyambung ulang";
+    label.textContent = tr().reconnecting;
   };
 }
 
 async function pickDir(target, btn) {
   const old = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "Memilih...";
   try {
     const res = await fetch("/api/pick-dir", {
       method: "POST",
@@ -470,15 +826,12 @@ async function pickDir(target, btn) {
       body: JSON.stringify({ target }),
     });
     const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Gagal mengganti folder");
-    } else if (data.changed) {
+    if (!res.ok) alert(data.error || "Failed");
+    else if (data.changed) {
       document.getElementById("receive-dir-val").textContent = data.receive_dir;
       document.getElementById("share-dir-val").textContent = data.share_dir;
       loadDir("");
     }
-  } catch (e) {
-    alert("Gagal membuka dialog folder: " + e);
   } finally {
     btn.disabled = false;
     btn.textContent = old;
@@ -486,14 +839,12 @@ async function pickDir(target, btn) {
 }
 
 async function loadInbox(notifyNew) {
-  try {
-    const res = await fetch("/api/inbox");
-    const data = await res.json();
-    renderInbox(data.items || [], notifyNew);
-  } catch (_) {}
+  try { renderInbox((await (await fetch("/api/inbox")).json()).items || [], notifyNew); } catch (_) {}
 }
 
 function renderInbox(items, notifyNew) {
+  cachedInbox = items;
+  const d = tr();
   const list = document.getElementById("inbox-list");
   if (!items.length) {
     showEl("inbox-card", false);
@@ -501,25 +852,23 @@ function renderInbox(items, notifyNew) {
     return;
   }
   showEl("inbox-card", true);
-
   if (notifyNew && !IS_LOCAL) {
-    const hasNew = items.some(it => !lastInboxIds.has(it.id));
-    if (hasNew && navigator.vibrate) navigator.vibrate(60);
+    if (items.some(it => !lastInboxIds.has(it.id)) && navigator.vibrate) navigator.vibrate(60);
   }
   lastInboxIds = new Set(items.map(it => it.id));
 
   list.innerHTML = items.map(it => {
     const fullUrl = window.location.origin + it.url;
+    const prevBtn = previewKind(it.name)
+      ? `<button class="btn btn-sm" data-url="${esc(it.url)}" data-name="${esc(it.name)}" onclick="openPreview(this.dataset.url, this.dataset.name)">Preview</button>`
+      : "";
     const actions = IS_LOCAL
-      ? `<button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="removeInboxItem(this.dataset.id)">Hapus</button>`
-      : `<a class="btn btn-sm btn-primary" href="${it.url}" download="${esc(it.name)}">Unduh</a>
+      ? `${prevBtn}<button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="removeInboxItem(this.dataset.id)">${esc(d.remove)}</button>`
+      : `${prevBtn}<a class="btn btn-sm btn-primary" href="${it.url}" download="${esc(it.name)}">${esc(d.download)}</a>
          <button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
     return `<li class="row">
       <span class="badge">${esc(extBadge(it.name))}</span>
-      <div class="row-info">
-        <div class="row-name">${esc(it.name)}</div>
-        <div class="row-sub">${fmtSize(it.size)}</div>
-      </div>
+      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
       <div class="row-acts">${actions}</div>
     </li>`;
   }).join("");
@@ -527,37 +876,113 @@ function renderInbox(items, notifyNew) {
 
 async function pickLocalFiles() {
   const btn = document.getElementById("pick-local-btn");
-  const old = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "Memilih file...";
   try {
-    const res = await fetch("/api/pick-local", {
-      method: "POST",
-      headers: { "X-Local-Token": LOCAL_TOKEN },
-    });
+    const res = await fetch("/api/pick-local", { method: "POST", headers: { "X-Local-Token": LOCAL_TOKEN } });
     const data = await res.json();
     if (data.items) renderInbox(data.items, false);
-  } catch (e) {
-    alert("Gagal membuka file picker: " + e);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = old;
+  } finally { btn.disabled = false; }
+}
+async function removeInboxItem(id) { await fetch("/api/inbox?id=" + encodeURIComponent(id), { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
+async function clearInbox() { await fetch("/api/inbox", { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
+
+async function loadClipboard() {
+  try { renderClipboard((await (await fetch("/api/clipboard")).json()).items || []); } catch (_) {}
+}
+
+function renderClipboard(items) {
+  cachedClips = items;
+  const d = tr();
+  const el = document.getElementById("clip-list");
+  if (!items.length) {
+    el.innerHTML = `<li class="empty">${esc(d.no_notes)}</li>`;
+    return;
   }
+  el.innerHTML = items.map(it => {
+    const srcLabel = it.source === "phone" ? d.phone_src : d.pc_src;
+    if (it.kind === "image" && it.url) {
+      const inlineUrl = it.url + "?inline=1";
+      return `<li class="row">
+        <img class="clip-thumb" src="${esc(inlineUrl)}" alt="${esc(it.name || 'image')}" onclick="openPreview('${esc(it.url)}','${esc(it.name || 'image.png')}')">
+        <div class="row-info">
+          <div class="row-name">${esc(it.name || it.text)}</div>
+          <div class="row-sub">${esc(srcLabel)} · ${fmtSize(it.size)}</div>
+        </div>
+        <div class="row-acts">
+          <button class="btn btn-sm" onclick="openPreview('${esc(it.url)}','${esc(it.name || 'image.png')}')">Preview</button>
+          <a class="btn btn-sm btn-primary" href="${esc(it.url)}" download="${esc(it.name || 'image.png')}">${esc(d.download)}</a>
+        </div>
+      </li>`;
+    }
+    const openBtn = it.is_url ? `<a class="btn btn-sm" href="${esc(it.text)}" target="_blank" rel="noopener">${esc(d.open)}</a>` : "";
+    return `<li class="row">
+      <div class="row-info">
+        <div class="clip-text">${esc(it.text)}</div>
+        <div class="row-sub">${esc(srcLabel)}</div>
+      </div>
+      <div class="row-acts">
+        <button class="btn btn-sm btn-primary" data-text="${esc(it.text)}" onclick="copyText(this.dataset.text, this)">${esc(d.copy)}</button>
+        ${openBtn}
+      </div>
+    </li>`;
+  }).join("");
 }
 
-async function removeInboxItem(id) {
-  await fetch("/api/inbox?id=" + encodeURIComponent(id), {
-    method: "DELETE",
-    headers: { "X-Local-Token": LOCAL_TOKEN },
+async function sendClipboardText(e) {
+  e.preventDefault();
+  const inp = document.getElementById("clip-input");
+  const text = inp.value.trim();
+  if (!text) return false;
+  const res = await fetch("/api/clipboard", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
   });
+  if (res.ok) inp.value = "";
+  return false;
 }
 
-async function clearInbox() {
-  await fetch("/api/inbox", {
-    method: "DELETE",
-    headers: { "X-Local-Token": LOCAL_TOKEN },
+async function pushLaptopClipboard(btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/clipboard/push-local", { method: "POST", headers: { "X-Local-Token": LOCAL_TOKEN } });
+    const data = await res.json();
+    const d = tr();
+    btn.textContent = data.kind === "image" ? d.clip_img_sent : data.kind === "text" ? d.clip_txt_sent : d.clip_empty;
+    setTimeout(() => btn.textContent = old, 1500);
+  } finally { btn.disabled = false; }
+}
+
+async function toggleSetting(key, val) {
+  await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+    body: JSON.stringify({ [key]: val }),
   });
 }
+async function clearClipboard() { await fetch("/api/clipboard", { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
+
+async function loadShelf() {
+  if (!IS_LOCAL) return;
+  try { renderShelf((await (await fetch("/api/shelf")).json()).items || []); } catch (_) {}
+}
+function renderShelf(items) {
+  cachedShelf = items;
+  if (!IS_LOCAL || !items.length) { showEl("shelf-card", false); return; }
+  showEl("shelf-card", true);
+  const d = tr();
+  document.getElementById("shelf-list").innerHTML = items.map(it =>
+    `<li class="row">
+      <span class="badge">${it.is_dir ? "DIR" : esc(extBadge(it.name))}</span>
+      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${it.is_dir ? "Folder" : fmtSize(it.size)}</div></div>
+      <button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="removeShelfItem(this.dataset.id)">${esc(d.remove)}</button>
+    </li>`
+  ).join("");
+}
+async function removeShelfItem(id) { await fetch("/api/shelf?id=" + encodeURIComponent(id), { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
+async function clearShelf() { await fetch("/api/shelf", { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
+async function dispatchShelf(zipAll) { await fetch(zipAll ? "/api/shelf/zip-send" : "/api/shelf/send", { method: "POST", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
 
 async function loadDir(path) {
   currentPath = path;
@@ -567,7 +992,6 @@ async function loadDir(path) {
   renderBreadcrumb(data.path || "", data.root_name || "Root");
   renderFiles(data.files || []);
 }
-
 function renderBreadcrumb(path, rootName) {
   const el = document.getElementById("breadcrumb");
   let html = `<a href="#" onclick="loadDir('');return false">${esc(rootName)}</a>`;
@@ -580,13 +1004,11 @@ function renderBreadcrumb(path, rootName) {
   }
   el.innerHTML = html;
 }
-
 function renderFiles(files) {
+  cachedFiles = files;
+  const d = tr();
   const el = document.getElementById("file-list");
-  if (!files.length) {
-    el.innerHTML = '<li class="empty">Belum ada file</li>';
-    return;
-  }
+  if (!files.length) { el.innerHTML = `<li class="empty">${esc(d.no_files)}</li>`; return; }
   el.innerHTML = files.map(f => {
     const fullPath = currentPath ? currentPath + "/" + f.name : f.name;
     if (f.is_dir) {
@@ -597,12 +1019,20 @@ function renderFiles(files) {
     }
     const dlUrl = `/api/download?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(fullPath)}`;
     const fullUrl = window.location.origin + dlUrl;
+    const prevBtn = previewKind(f.name)
+      ? `<button class="btn btn-sm" data-url="${esc(dlUrl)}" data-name="${esc(f.name)}" onclick="openPreview(this.dataset.url, this.dataset.name)">Preview</button>`
+      : "";
+    const openBtn = IS_LOCAL
+      ? `<button class="btn btn-sm" data-path="${esc(fullPath)}" onclick="openLocalFile(this.dataset.path)">${esc(d.open_local)}</button>`
+      : "";
     const linkBtn = IS_LOCAL ? "" : `<button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
     return `<li class="row">
       <span class="badge">${esc(extBadge(f.name))}</span>
       <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">${fmtSize(f.size)}</div></div>
       <div class="row-acts">
-        <a class="btn btn-sm btn-primary" href="${dlUrl}" download="${esc(f.name)}">Unduh</a>
+        ${prevBtn}
+        ${openBtn}
+        <a class="btn btn-sm btn-primary" href="${dlUrl}" download="${esc(f.name)}">${esc(d.download)}</a>
         ${linkBtn}
       </div>
     </li>`;
@@ -613,80 +1043,48 @@ function bindPhoneUpload() {
   const input = document.getElementById("phone-file-input");
   const zone = document.getElementById("drop-zone");
   if (!input || !zone) return;
-
   input.addEventListener("change", () => {
-    if (input.files && input.files.length) {
-      uploadFileList(Array.from(input.files));
-      input.value = "";
-    }
+    if (input.files && input.files.length) { uploadFileList(Array.from(input.files)); input.value = ""; }
   });
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));
   zone.addEventListener("drop", (e) => {
     e.preventDefault();
     zone.classList.remove("over");
-    if (e.dataTransfer.files && e.dataTransfer.files.length) {
-      uploadFileList(Array.from(e.dataTransfer.files));
-    }
+    if (e.dataTransfer.files && e.dataTransfer.files.length) uploadFileList(Array.from(e.dataTransfer.files));
   });
 }
 
-async function uploadFileList(files) {
-  for (const file of files) {
-    await uploadParallelChunked(file);
-  }
-}
+async function uploadFileList(files) { for (const f of files) await uploadParallelChunked(f); }
 
 async function uploadParallelChunked(file) {
+  const d = tr();
   const list = document.getElementById("prog-list");
   const item = document.createElement("div");
   item.className = "prog-item";
-  item.innerHTML = `
-    <div class="prog-top">
-      <span class="prog-name">${esc(file.name)} (${fmtSize(file.size)})</span>
-      <span class="prog-stat">Menyiapkan</span>
-    </div>
-    <div class="bar"><div class="bar-fill"></div></div>`;
+  item.innerHTML = `<div class="prog-top"><span class="prog-name">${esc(file.name)} (${fmtSize(file.size)})</span><span class="prog-stat">${esc(d.preparing)}</span></div><div class="bar"><div class="bar-fill"></div></div>`;
   list.prepend(item);
-
   const statEl = item.querySelector(".prog-stat");
   const fillEl = item.querySelector(".bar-fill");
-  const advisor = document.getElementById("speed-advisor");
-
   const initRes = await fetch("/api/upload/init", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      path: "",
-      filename: file.name,
-      size: file.size,
-      last_modified: file.lastModified || 0,
-      chunk_size: CHUNK_SIZE,
-    }),
+    body: JSON.stringify({ path: "", filename: file.name, size: file.size, last_modified: file.lastModified || 0, chunk_size: CHUNK_SIZE }),
   });
-  if (!initRes.ok) {
-    statEl.textContent = "Gagal memulai";
-    return;
-  }
+  if (!initRes.ok) { statEl.textContent = d.failed_start; return; }
   const session = await initRes.json();
   const receivedSet = new Set(session.received || []);
   const pending = [];
   let baseLoaded = 0;
-
   for (let idx = 0; idx < session.total_chunks; idx++) {
     const start = idx * session.chunk_size;
     const end = Math.min(file.size, start + session.chunk_size);
-    if (receivedSet.has(idx)) {
-      baseLoaded += (end - start);
-    } else {
-      pending.push({ idx, start, end });
-    }
+    if (receivedSet.has(idx)) baseLoaded += (end - start);
+    else pending.push({ idx, start, end });
   }
-
   const inFlightBytes = new Map();
   const startedAt = performance.now();
   let newlyCompletedBytes = 0;
-
   function updateProgress() {
     let active = 0;
     for (const v of inFlightBytes.values()) active += v;
@@ -696,32 +1094,18 @@ async function uploadParallelChunked(file) {
     const bps = (newlyCompletedBytes + active) / elapsed;
     const mbps = bps / (1024 * 1024);
     const eta = bps > 0 ? (file.size - totalDone) / bps : 0;
-
     fillEl.style.width = pct.toFixed(1) + "%";
     statEl.textContent = `${pct.toFixed(0)}% · ${mbps.toFixed(1)} MB/s · ${fmtEta(eta)}`;
-
-    if (newlyCompletedBytes + active > 16 * 1024 * 1024 && elapsed > 2 && mbps < 8) {
-      advisor.style.display = "block";
-      advisor.textContent =
-        `Kecepatan ${mbps.toFixed(1)} MB/s. Gunakan Hotspot 5 GHz atau USB Tethering agar transfer file besar lebih cepat.`;
-    }
   }
-
   async function sendChunkWithRetry(chunk) {
     const slice = file.slice(chunk.start, chunk.end);
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
         await new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
-          const url = `/api/upload/chunk?id=${encodeURIComponent(session.upload_id)}&index=${chunk.idx}&offset=${chunk.start}`;
-          xhr.open("PUT", url);
+          xhr.open("PUT", `/api/upload/chunk?id=${encodeURIComponent(session.upload_id)}&index=${chunk.idx}&offset=${chunk.start}`);
           xhr.setRequestHeader("Content-Type", "application/octet-stream");
-          xhr.upload.onprogress = (e) => {
-            if (e.lengthComputable) {
-              inFlightBytes.set(chunk.idx, e.loaded);
-              updateProgress();
-            }
-          };
+          xhr.upload.onprogress = (e) => { if (e.lengthComputable) { inFlightBytes.set(chunk.idx, e.loaded); updateProgress(); } };
           xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error("HTTP " + xhr.status)));
           xhr.onerror = () => reject(new Error("Network error"));
           xhr.send(slice);
@@ -737,30 +1121,23 @@ async function uploadParallelChunked(file) {
       }
     }
   }
-
   let cursor = 0;
   const workerCount = Math.min(CONCURRENCY, Math.max(1, pending.length));
   try {
     await Promise.all(Array.from({ length: workerCount }, async () => {
-      while (cursor < pending.length) {
-        const next = pending[cursor++];
-        await sendChunkWithRetry(next);
-      }
+      while (cursor < pending.length) await sendChunkWithRetry(pending[cursor++]);
     }));
-
     const compRes = await fetch("/api/upload/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ upload_id: session.upload_id }),
     });
-    if (!compRes.ok) throw new Error("Finalize gagal");
-
+    if (!compRes.ok) throw new Error("Finalize failed");
     const elapsed = Math.max(0.1, (performance.now() - startedAt) / 1000);
-    const avgMb = (file.size / (1024 * 1024)) / elapsed;
     fillEl.style.width = "100%";
-    statEl.textContent = `Selesai · ${avgMb.toFixed(1)} MB/s`;
+    statEl.textContent = `${d.done} · ${((file.size / (1024 * 1024)) / elapsed).toFixed(1)} MB/s`;
   } catch (_) {
-    statEl.textContent = "Terputus — pilih ulang file untuk melanjutkan";
+    statEl.textContent = d.interrupted;
   }
 }
 
