@@ -20,8 +20,10 @@ class TestWirelessUPServer(unittest.TestCase):
         self.external.mkdir()
 
         self.token = "test-secret-token-123"
+        self.cfg_path = Path(self.tmp.name) / "test_config.json"
         self.server, self.state = WirelessUP.create_server(
             root_dir=self.root,
+            config_path=self.cfg_path,
             port=0,
             local_token=self.token,
             ui_html_override="<html><script>const T=__LOCAL_TOKEN__;const L=__IS_LOCAL__;</script></html>",
@@ -185,6 +187,7 @@ class TestWirelessUPServer(unittest.TestCase):
     def test_real_ui_html_loads_and_injects_token_only_for_local(self):
         real_server, _ = WirelessUP.create_server(
             root_dir=self.root,
+            config_path=Path(self.tmp.name) / "real_ui_cfg.json",
             port=0,
             local_token=self.token,
         )

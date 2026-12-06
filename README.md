@@ -1,80 +1,41 @@
 # WirelessUP
 
-> **Born out of pure laziness,** I built **WirelessUP** so I wouldn't have to hunt for a USB cable or install bloated apps just to move files between my phone and laptop.
+Transfer file, clipboard, screenshot, dan streaming media lokal Laptop ↔ HP lewat WiFi, Hotspot, atau USB Tethering tanpa ketergantungan eksternal.
 
-Two-way LAN file transfer (Laptop ↔ Phone) over Wi-Fi, Hotspot, or USB Tethering using only Python's standard library. Launch it, scan the QR code from your phone camera, and start sending files.
+## Cara Pakai Cepat (Seperti Spacedesk)
 
-## Download (No Python Needed)
+1. **Di Laptop (Windows):**
+   - Jalankan `dist\WirelessUP.exe` (mandiri tanpa perlu install Python).
+   - Klik kanan ikon WirelessUP di System Tray → centang **Jalankan saat Windows mulai** agar otomatis aktif setiap laptop dinyalakan.
+   - Tidak perlu membuka browser jika sudah memakai aplikasi Android; klik dua kali ikon tray kapan saja jika ingin membuka Dashboard/QR.
+2. **Di HP (Android 10 / 11 / 12 / 13 / 14+):**
+   - Pindahkan dan install `dist\WirelessUP-Android.apk` di HP (aktifkan *Install unknown apps* sekali saat diminta).
+   - Pastikan laptop dan HP berada di WiFi/Hotspot yang sama, buka aplikasi **WirelessUP**, lalu ketuk nama laptop yang muncul otomatis (UDP auto-discovery port `48585`).
+   - Setelah terhubung, aplikasi menjaga koneksi di latar belakang: file yang dikirim dari laptop otomatis masuk ke `Download/WirelessUP/` (atau folder pilihan Anda) dengan notifikasi progres.
 
-- **[Download WirelessUP.exe (Windows Portable)](https://github.com/Nidralix/wirelessup/releases/latest/download/WirelessUP.exe)**
-- All versions & changelog: [GitHub Releases](https://github.com/Nidralix/wirelessup/releases)
+## Fitur Utama
 
-Double-click `WirelessUP.exe` to start. Your browser opens with a QR code to scan from any phone on the same network.
+- **Ctrl + Drag (Drop Ring 60 FPS):** tahan **Ctrl** lalu seret file/folder di File Explorer atau Desktop. Lingkaran radial muncul tepat di posisi kursor tanpa memblokir/menyeleksi file lain:
+  - **Atas (`Kirim HP`)**: kirim langsung (folder otomatis di-zip).
+  - **Kanan (`Zip + Kirim`)**: gabung banyak file/folder menjadi satu `.zip` lalu kirim.
+  - **Bawah (`Rak`)**: kumpulkan file lintas folder dulu sebelum dikirim bersama.
+  - **Kiri (`Buka QR`)**: buka Dashboard web & QR.
+- **Share Sheet Android (`Bagikan → WirelessUP`):** kirim foto, video bergiga-giga (4-stream parallel 8 MB chunked + resume), atau tautan langsung dari Galeri/Browser HP ke laptop.
+- **Clipboard 2 Arah (Teks & Gambar) — Mode Auto / Manual:**
+  - **PC → HP (otomatis default ON):** setiap `Ctrl+C` atau `Win+Shift+S` langsung masuk ke clipboard HP (termasuk retry Win32 `OpenClipboard` + format PNG + sync saat reconnect).
+  - **HP → PC tanpa buka aplikasi:** Android 8–9 otomatis di latar belakang; Android 10–14 cukup 1 ketuk tombol **Send Clipboard** di notifikasi terhubung, menu **Send to PC** saat memblok teks (`ACTION_PROCESS_TEXT`), atau **Quick Settings Tile (`Send Clipboard`)** — langsung terkirim tanpa keluar dari app yang sedang dipakai.
+- **Auto-Open File Masuk (Pilih Aplikasi Sendiri):**
+  - **Windows:** otomatis menyorot file masuk di **File Explorer** (mengaktifkan jendela yang sudah jalan atau membuka jendela baru), atau pilih **System Default App**, **WinRAR / 7-Zip / Total Commander / Files**, maupun **Choose `.exe`** bebas dari Dashboard.
+  - **Android:** otomatis membuka file masuk memakai **Chooser**, **Default App**, **ZArchiver**, **RAR**, **File Manager**, atau app terpasang lain (aktifkan 1-ketuk izin *Display over other apps* untuk auto-open langsung dari latar belakang).
+- **Multi-Bahasa:** default **English (`EN`)**, dengan pemilih **中文 (`CN`)**, **한국어 (`KR`)**, dan **Bahasa Indonesia (`ID`)** di Web UI laptop maupun aplikasi Android.
+- **Lokasi Folder Bebas:** atur folder simpan di laptop (via Dashboard) maupun di HP (via tombol **Ubah folder**).
 
-*Note: Because the standalone EXE is built with PyInstaller and not code-signed, Windows SmartScreen may show a warning on first run. If you prefer not to run the prebuilt EXE, inspect the source and run it directly with Python or build it yourself with `Build-Portable-EXE.bat`.*
+## Build Ulang dari Source (Opsional)
 
-## What It Does
+- Build EXE portable: jalankan `Build-Portable-EXE.bat`.
+- Build APK Android: jalankan `powershell -ExecutionPolicy Bypass -File android-app\build-apk.ps1`.
+- Jalankan dari Python langsung: `Start-WirelessUP-Tray.vbs` (senyap di tray) atau `Start-WirelessUP.bat` (dengan log terminal).
+- Pasang menu klik kanan Explorer: `py WirelessUP.py --install-sendto`.
 
-- **Two-way transfer over local network**: send files from phone to laptop (`Incoming`) or browse/download laptop folders from your phone (`Shared`).
-- **Direct single-file send without copying on disk**: pick files from anywhere, drag-and-drop onto `WirelessUP.exe`, or right-click in Windows Explorer -> **Send to -> WirelessUP**. If a session is already open, new files are added straight to it.
-- **Zero external Python dependencies**: pure stdlib HTTP server (`ThreadingHTTPServer`) + pure-Python SVG & terminal ASCII QR generator (`qr_svg.py`).
-- **Portable folder config**: saved in `config.json` next to the app; automatically falls back to `From HP` if moved to another machine.
-
-## Run From Source (Python 3.10+)
-
-```powershell
-git clone https://github.com/Nidralix/wirelessup.git
-cd wirelessup
-
-# Launch (opens browser + prints QR in terminal)
-python WirelessUP.py
-```
-
-Or double-click `Start-WirelessUP.bat`.
-
-### CLI Options
-
-```powershell
-python WirelessUP.py --port 8080                  # Custom port (default: 8080)
-python WirelessUP.py --dir "D:\Incoming"          # Override Phone -> Laptop folder
-python WirelessUP.py --share-dir "D:\Shared"      # Override Laptop -> Phone folder
-python WirelessUP.py --send file1.jpg file2.pdf   # Share specific file(s) immediately
-python WirelessUP.py --no-browser                 # Do not auto-open browser
-python WirelessUP.py --install-sendto             # Add to Windows right-click Send To menu
-```
-
-The `--install-sendto` flag also works on the portable EXE (`WirelessUP.exe --install-sendto`).
-
-## Build Your Own Portable EXE
-
-Requires Python 3.10+ and PyInstaller (`python -m pip install pyinstaller`):
-
-```powershell
-.\Build-Portable-EXE.bat
-```
-
-Output is written to `dist\WirelessUP.exe`.
-
-## Speed & Firewall Notes
-
-- 2.4 GHz Wi-Fi usually caps around 3-5 MB/s. For multi-GB files, use a 5 GHz Hotspot or USB Tethering.
-- If your phone cannot reach the page on a new PC, allow Python / `WirelessUP.exe` through Windows Firewall or switch the network profile to **Private**.
-
-## Tests
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-## Compatibility & Contributing
-
-This tool has only been tested on my own Windows laptop so far and has not been verified across other devices yet.
-
-If something doesn't work on your setup, contributions (Issues / Pull Requests) are very welcome. You can also reach out directly with your device details and I'll try to make a compatible version for your machine:
-
-- Email: [wanttobegoodboys512@gmail.com](mailto:wanttobegoodboys512@gmail.com)
-- Discord: `nidralix`
-
-## License
-
-MIT. See [LICENSE](./LICENSE).
+---
+-Lana Auburnwood

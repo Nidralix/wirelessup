@@ -34,7 +34,12 @@ class TestCliIpcHandoff(unittest.TestCase):
 
     def test_handoff_pushes_paths_to_running_server_zero_copy(self):
         token = "live-session-token"
-        server, _ = WirelessUP.create_server(self.root, port=0, local_token=token)
+        server, _ = WirelessUP.create_server(
+            self.root,
+            config_path=Path(self.tmp.name) / "ipc_cfg.json",
+            port=0,
+            local_token=token,
+        )
         port = server.server_address[1]
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
@@ -60,8 +65,14 @@ class TestCliIpcHandoff(unittest.TestCase):
             "WirelessUP.py",
             "transfer.py",
             "qr_svg.py",
+            "discovery.py",
+            "win_native.py",
+            "drop_ring.py",
+            "drop_ring_gfx.py",
+            "tray_win.py",
             "ui.html",
             "Start-WirelessUP.bat",
+            "Start-WirelessUP-Tray.vbs",
             "Send-To-HP.bat",
             "Build-Portable-EXE.bat",
             "README.md",
@@ -78,6 +89,8 @@ class TestCliIpcHandoff(unittest.TestCase):
         self.assertNotIn(" -d ", start_bat)
         # Must fallback beyond py-only for laptops without py launcher
         self.assertIn("python", start_bat.lower())
+        build_bat = (app_dir / "Build-Portable-EXE.bat").read_text(encoding="utf-8")
+        self.assertIn("--noconsole", build_bat)
 
 
 if __name__ == "__main__":
