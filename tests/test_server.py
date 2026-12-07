@@ -336,6 +336,17 @@ class TestWirelessUPServer(unittest.TestCase):
         self.assertIn("TOUR_STEPS", html)
         self.assertIn("ResizeObserver", html)
         self.assertIn("/api/tour/complete", html)
+        # v6.0.0 Desktop Landscape Workbench & Progressive Disclosure invariants
+        self.assertIn("class=\"shell\"", html)
+        self.assertIn('id="desktop-sidebar"', html)
+        self.assertIn("calc(100vh", html)
+        self.assertIn("setAccordionOpen", html)
+        self.assertIn("jumpToSection", html)
+        self.assertIn("ensureStepTargetReady", html)
+        self.assertIn("transitionend", html)
+        self.assertIn("offline_dns", html)
+        self.assertIn("rate_limit", html)
+        self.assertIn("ssl_captive", html)
         # Anti-slop invariants: no neon magenta accent, no emoji header clutter
         self.assertNotIn("#ec4899", html.lower())
         for slop_emoji in ("📡", "🚀", "📥", "📤", "📂", "📦", "⚠️", "👉", "🏠"):

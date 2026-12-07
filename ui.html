@@ -3,64 +3,126 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#16161a">
+<meta name="theme-color" content="#141418">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>WirelessUP</title>
 <style>
 :root {
   --bg: #0e0e10;
-  --surface: #16161a;
-  --surface-2: #1c1c21;
-  --border: #27272d;
+  --surface: #151519;
+  --surface-2: #1c1c22;
+  --surface-hover: #212128;
+  --border: #26262e;
+  --border-hi: #3a3a45;
   --text: #ececef;
   --muted: #8b8b96;
   --primary: #f4f4f6;
   --primary-ink: #0e0e10;
   --ok: #34d399;
-  --warn: #d97706;
-  --danger: #dc2626;
+  --ok-bg: rgba(52, 211, 153, 0.11);
+  --ok-bd: rgba(52, 211, 153, 0.34);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.11);
+  --warn-bd: rgba(245, 158, 11, 0.34);
+  --danger: #f87171;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow-x: hidden; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Sticky Command Topbar (52px) */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 52px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  padding: 12px 16px;
+  background: rgba(21, 21, 25, 0.96);
+  backdrop-filter: blur(8px);
 }
 .topbar-in {
-  max-width: 680px;
+  max-width: 1220px;
+  height: 100%;
   margin: 0 auto;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
-.brand { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.top-right { display: flex; align-items: center; gap: 10px; }
-.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
+.top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; }
+.ver-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; flex-shrink: 0; }
 .status.live .dot { background: var(--ok); }
 .status.live { color: var(--text); }
+
+.top-right { display: flex; align-items: center; gap: 7px; min-width: 0; flex-shrink: 1; }
+.chip-group { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.alert-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 152px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid var(--ok-bd);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+.alert-chip:hover { border-color: var(--ok); }
+.alert-chip.warn { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn); }
+.alert-chip.muted-chip { border-color: var(--border); background: var(--surface-2); color: var(--muted); }
+
 .lang-sel {
+  height: 28px;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 3px 7px;
+  padding: 0 7px;
   font-size: 12px;
+  flex-shrink: 0;
 }
 .help-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -74,172 +136,223 @@ body {
   flex-shrink: 0;
 }
 .help-btn:hover { border-color: var(--ok); color: var(--ok); }
-.badge-major { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
-.badge-small { color: var(--muted); }
 
-.help-body { padding: 14px 16px; text-align: left; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.help-tour-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-.help-sec-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-.help-list { display: flex; flex-direction: column; gap: 8px; }
-.help-item { padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
-.help-item-t { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
-.help-item-d { font-size: 12px; color: var(--muted); line-height: 1.5; }
-
-.tour-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
-.tour-svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; }
-.tour-glow-outer { fill: none; stroke: rgba(52, 211, 153, 0.34); stroke-width: 8; }
-.tour-glow-inner { fill: none; stroke: #34d399; stroke-width: 2; }
-.tour-elbow { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tour-arrow-tip { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tour-anchor-halo { fill: rgba(52, 211, 153, 0.24); }
-.tour-anchor-dot { fill: #34d399; stroke: #0e0e10; stroke-width: 1.5; }
-.tour-card {
-  position: fixed;
-  width: 324px;
-  max-width: calc(100vw - 24px);
-  background: #141418;
-  border: 1px solid rgba(52, 211, 153, 0.42);
-  border-radius: 12px;
-  padding: 14px 16px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  pointer-events: auto;
-  z-index: 92;
-}
-.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.tour-badge {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ok);
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  border-radius: 99px;
-  padding: 2px 9px;
-}
-.tour-dots { display: flex; align-items: center; gap: 5px; }
-.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: #3f3f46; transition: width 0.2s ease, background 0.2s ease; }
-.tour-dot.active { width: 18px; background: var(--ok); }
-.tour-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
-.tour-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
-.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
-.tour-skip { background: transparent; border: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
-.tour-skip:hover { color: var(--text); }
-.tour-nav { display: flex; align-items: center; gap: 6px; }
-
-.wrap {
-  max-width: 680px;
+/* Desktop Landscape 2-Column Shell (>= 1024px) & Single-Column Responsive (< 1024px) */
+.shell {
+  max-width: 720px;
   margin: 0 auto;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
+  padding: 14px 16px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
-.card {
+.sidebar, .main-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+@media (min-width: 1024px) {
+  .shell:not(.phone-mode) {
+    max-width: 1220px;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .shell:not(.phone-mode) .sidebar {
+    position: sticky;
+    top: 66px;
+    max-height: calc(100vh - 78px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-right: 2px;
+  }
+}
+
+/* Panels & Collapsible Vertical > Accordions */
+.panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 14px 16px;
+  min-width: 0;
 }
-.card-head {
+.panel-pad { padding: 12px 14px; }
+.acc-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
+  padding: 10px 12px;
+  min-height: 40px;
+  cursor: pointer;
+  user-select: none;
 }
-.label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.acc-head:hover { background: rgba(255, 255, 255, 0.02); border-radius: 10px; }
+.acc-head-main { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+.acc-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
   color: var(--muted);
+  transition: transform 0.18s ease-out, color 0.18s ease-out;
+  flex-shrink: 0;
 }
-.muted { font-size: 13px; color: var(--muted); }
+.acc:not(.collapsed) .acc-chev { transform: rotate(90deg); color: var(--text); }
+.acc-title-wrap { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.acc-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.panel-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acc-summary {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.cnt-badge {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 1px 7px;
+  flex-shrink: 0;
+}
+.cnt-badge.ok { color: var(--ok); border-color: var(--ok-bd); background: var(--ok-bg); }
+.cnt-badge.warn { color: var(--warn); border-color: var(--warn-bd); background: var(--warn-bg); }
+.acc-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
+.acc-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.18s ease-out;
+}
+.acc-body-in { overflow: hidden; min-height: 0; }
+.acc.collapsed .acc-body { grid-template-rows: 0fr; }
+.acc-inner {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .acc-body, .acc-chev, .tour-dot { transition: none !important; }
+}
+
+/* Buttons & Controls */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 13px;
+  padding: 7px 12px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
 }
-.btn:hover { border-color: #3f3f46; }
-.btn:active { opacity: 0.82; }
-.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:hover { border-color: var(--border-hi); background: var(--surface-hover); }
+.btn:active { opacity: 0.85; }
+.btn:disabled { opacity: 0.45; cursor: default; }
 .btn-primary {
   background: var(--primary);
   color: var(--primary-ink);
   border-color: var(--primary);
   font-weight: 600;
 }
-.btn-sm { padding: 5px 10px; font-size: 12px; }
-.btn-danger { color: #f87171; border-color: #3f1d1d; background: #1c1112; }
-.btn-full { width: 100%; padding: 10px 14px; }
+.btn-primary:hover { background: #e4e4e7; border-color: #e4e4e7; }
+.btn-sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+.btn-danger { color: var(--danger); border-color: #3f1d1d; background: #1c1112; }
+.btn-danger:hover { border-color: #7f1d1d; background: #261416; }
+.btn-full { width: 100%; padding: 9px 14px; }
+.muted { font-size: 12px; color: var(--muted); }
 
-.qr-grid { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-.qr-frame { background: #fff; padding: 6px; border-radius: 8px; line-height: 0; flex-shrink: 0; }
-.qr-frame svg { width: 148px; height: 148px; display: block; }
-.qr-info { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px; }
-.url-row { display: flex; gap: 6px; align-items: center; }
+/* Primary Workbench Action Bar (Above the Fold) */
+.action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.action-bar-meta { min-width: 0; flex: 1; }
+.action-bar-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.action-bar-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.kbd {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+/* QR & Path Controls */
+.qr-stack { display: flex; flex-direction: column; gap: 8px; }
+.qr-top { display: flex; gap: 12px; align-items: center; }
+.qr-frame { background: #fff; padding: 5px; border-radius: 8px; line-height: 0; flex-shrink: 0; }
+.qr-frame svg { width: 118px; height: 118px; display: block; }
+.qr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.url-row { display: flex; gap: 5px; align-items: center; min-width: 0; }
 .url-box {
   flex: 1;
   min-width: 0;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 11.5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 7px 10px;
+  border-radius: 6px;
+  padding: 5px 8px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ip-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ip-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
 
-.path-rows { display: flex; flex-direction: column; gap: 8px; }
+.path-rows { display: flex; flex-direction: column; gap: 7px; }
 .path-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
+  min-width: 0;
 }
 .path-meta { flex: 1; min-width: 0; }
 .path-tag { font-size: 11px; color: var(--muted); }
 .path-val {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
-.clip-form { display: flex; gap: 6px; margin-bottom: 10px; }
+/* Clipboard & Settings */
+.clip-form { display: flex; gap: 6px; margin-bottom: 8px; }
 .clip-input {
   flex: 1;
   min-width: 0;
@@ -247,70 +360,39 @@ body {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 7px 10px;
+  font-size: 12.5px;
 }
-.clip-input:focus { outline: none; border-color: #52525b; }
-.clip-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.clip-input:focus { outline: none; border-color: var(--border-hi); }
+.clip-tools { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
-.clip-text { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
-.clip-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; }
+.chk input { accent-color: var(--ok); }
+.clip-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; }
 
-.drop {
-  display: block;
-  border: 1px dashed #3f3f46;
-  background: var(--bg);
-  border-radius: 8px;
-  padding: 24px 16px;
-  text-align: center;
-  cursor: pointer;
-}
-.drop.over { border-color: var(--text); background: var(--surface-2); }
-.drop input { display: none; }
-.drop-title { font-weight: 600; font-size: 14px; margin-bottom: 3px; }
-.prog-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.prog-item {
-  background: var(--bg);
+/* Compact Single-Line Hairline Table Rows (36-40px) */
+.list-scroll {
+  max-height: 230px;
+  overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--bg);
 }
-.prog-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 6px; }
-.prog-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prog-stat {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.bar { height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
-.bar-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.12s linear; }
-.hint {
-  display: none;
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  border: 1px solid #451a03;
-  background: #1c1408;
-  color: #fbbf24;
-  font-size: 12px;
-}
-
-.crumb { display: flex; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.crumb a { color: var(--text); text-decoration: none; }
-.crumb a:hover { text-decoration: underline; }
-.list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.list-scroll.tall { max-height: 300px; }
+.list { list-style: none; display: flex; flex-direction: column; }
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 9px;
+  min-height: 38px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
+.row:last-child { border-bottom: none; }
+.row:hover { background: rgba(255, 255, 255, 0.025); }
 .row.clickable { cursor: pointer; }
-.row.clickable:hover { border-color: #3f3f46; }
+.row.pending-row { background: rgba(52, 211, 153, 0.06); }
+
 .badge {
   font-family: var(--mono);
   font-size: 10px;
@@ -318,25 +400,95 @@ body {
   color: var(--muted);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 3px 6px;
+  border-radius: 4px;
+  padding: 2px 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.badge-major { color: var(--ok); border-color: var(--ok-bd); background: var(--ok-bg); }
+.badge-small { color: var(--muted); }
+
+.row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row-info.stacked { flex-direction: column; align-items: flex-start; gap: 1px; }
+.row-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.row-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex-shrink: 0;
 }
-.row-info { flex: 1; min-width: 0; }
-.row-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
-.row-acts { display: flex; gap: 6px; flex-shrink: 0; }
-.empty { text-align: center; padding: 18px 8px; color: var(--muted); font-size: 13px; }
+.row-info.stacked .row-name, .row-info.stacked .row-sub { width: 100%; flex: none; }
+.row-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.empty { text-align: center; padding: 14px 10px; color: var(--muted); font-size: 12px; }
 
+/* Upload Dropzone (Phone Browser) */
+.drop {
+  display: block;
+  border: 1px dashed var(--border-hi);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 20px 14px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop.over { border-color: var(--ok); background: var(--surface-2); }
+.drop input { display: none; }
+.drop-title { font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+.prog-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.prog-item { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; }
+.prog-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 5px; }
+.prog-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-stat { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); flex-shrink: 0; }
+.bar { height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.12s linear; }
+
+/* Breadcrumb & Updater Error Box */
+.crumb { display: flex; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+.crumb a { color: var(--text); text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.upd-err {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--warn-bd);
+  background: var(--warn-bg);
+  color: #fcd34d;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Modals */
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 40;
+  z-index: 50;
 }
 .modal-box {
   width: 100%;
@@ -359,13 +511,74 @@ body {
 .modal-body audio { width: 100%; }
 .modal-body iframe { width: 100%; height: 72vh; border: none; background: #fff; border-radius: 6px; }
 
+.help-body { padding: 14px 16px; text-align: left; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.help-tour-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.help-sec-title { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.help-list { display: flex; flex-direction: column; gap: 7px; }
+.help-item { padding: 9px 11px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+.help-item-t { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.help-item-d { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* Interactive Spotlight Walkthrough Overlay */
+.tour-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.tour-svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; }
+.tour-glow-outer { fill: none; stroke: rgba(52, 211, 153, 0.34); stroke-width: 8; }
+.tour-glow-inner { fill: none; stroke: #34d399; stroke-width: 2; }
+.tour-elbow { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tour-arrow-tip { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tour-anchor-halo { fill: rgba(52, 211, 153, 0.24); }
+.tour-anchor-dot { fill: #34d399; stroke: #0e0e10; stroke-width: 1.5; }
+.tour-card {
+  position: fixed;
+  width: 324px;
+  max-width: calc(100vw - 24px);
+  background: #141418;
+  border: 1px solid rgba(52, 211, 153, 0.44);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  pointer-events: auto;
+  z-index: 92;
+}
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.tour-badge {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-bd);
+  border-radius: 99px;
+  padding: 2px 9px;
+}
+.tour-dots { display: flex; align-items: center; gap: 5px; }
+.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: #3f3f46; transition: width 0.2s ease, background 0.2s ease; }
+.tour-dot.active { width: 18px; background: var(--ok); }
+.tour-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+.tour-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 13px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tour-skip { background: transparent; border: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.tour-skip:hover { color: var(--text); }
+.tour-nav { display: flex; align-items: center; gap: 6px; }
+
 .footer {
-  max-width: 680px;
-  margin: 12px auto 28px;
+  max-width: 1220px;
+  margin: 4px auto 20px;
   padding: 0 16px;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #63636e;
 }
 .hidden { display: none !important; }
@@ -374,10 +587,17 @@ body {
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand">WirelessUP</div>
-    <div class="top-right">
-      <button class="btn btn-sm hidden" id="upd-badge" style="border-color:#14532d;color:var(--ok);background:#0f1f17" onclick="document.getElementById('updates-card').scrollIntoView({behavior:'smooth'})">Update</button>
+    <div class="top-left">
+      <div class="brand">WirelessUP</div>
+      <span class="ver-pill" id="top-ver">v6.0.0</span>
       <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting</span></div>
+    </div>
+    <div class="top-right">
+      <div class="chip-group">
+        <button class="alert-chip warn hidden" id="chip-pin" type="button" onclick="jumpToSection('devices-card')">PIN</button>
+        <button class="alert-chip hidden" id="chip-otp" type="button" onclick="jumpToSection('pnotif-card')">OTP</button>
+        <button class="alert-chip hidden" id="chip-upd" type="button" onclick="jumpToSection('updates-card')">Update</button>
+      </div>
       <select class="lang-sel" id="lang-sel" onchange="changeLang(this.value)" title="Language">
         <option value="en">EN</option>
         <option value="zh">中文</option>
@@ -389,165 +609,282 @@ body {
   </div>
 </header>
 
-<main class="wrap">
-  <section class="card hidden" id="laptop-qr-card">
-    <div class="card-head"><span class="label" data-i18n="connect_phone">Connect Phone</span></div>
-    <div class="qr-grid">
-      <div class="qr-frame" id="qr-box"></div>
-      <div class="qr-info">
-        <div class="url-row">
-          <div class="url-box" id="active-url">-</div>
-          <button class="btn btn-sm" id="copy-url-btn" onclick="copyActiveUrl(this)" data-i18n="copy">Copy</button>
+<div class="shell" id="app-shell">
+  <!-- LEFT STICKY SIDEBAR: Control & Connection District (PC Local) -->
+  <aside class="sidebar hidden" id="desktop-sidebar">
+    <!-- P1: Trusted Devices & USB Tunnel -->
+    <section class="panel acc" id="devices-card" data-acc="devices-card">
+      <div class="acc-head" onclick="toggleAccordion('devices-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <div class="acc-title-wrap">
+            <div class="acc-title-line">
+              <span class="panel-title" data-i18n="dev_lbl">Trusted Devices &amp; USB</span>
+              <span class="cnt-badge" id="dev-cnt">0</span>
+              <span class="cnt-badge ok hidden" id="usb-badge">USB</span>
+            </div>
+          </div>
         </div>
-        <div class="ip-tabs" id="ip-tabs"></div>
-        <p class="muted" data-i18n="qr_hint">Connect via Android app (1-tap discovery) or scan QR once. You can close this tab when using Tray + Ctrl+Drag.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="card hidden" id="laptop-dir-card">
-    <div class="card-head"><span class="label" data-i18n="folders">Folder Paths</span></div>
-    <div class="path-rows">
-      <div class="path-row">
-        <div class="path-meta">
-          <div class="path-tag" data-i18n="recv_dir_lbl">Incoming (Phone → PC)</div>
-          <div class="path-val" id="receive-dir-val">-</div>
-        </div>
-        <button class="btn btn-sm" onclick="pickDir('receive', this)" data-i18n="change">Change</button>
-      </div>
-      <div class="path-row">
-        <div class="path-meta">
-          <div class="path-tag" data-i18n="share_dir_lbl">Shared (PC → Phone)</div>
-          <div class="path-val" id="share-dir-val">-</div>
-        </div>
-        <button class="btn btn-sm" onclick="pickDir('share', this)" data-i18n="change">Change</button>
-      </div>
-      <div class="path-row" style="flex-wrap:wrap">
-        <div class="path-meta" style="min-width:190px">
-          <label class="chk" style="color:var(--text)"><input type="checkbox" id="auto-open-chk" onchange="toggleSetting('auto_open_received', this.checked)"><span data-i18n="auto_open_lbl">Auto-open received files</span></label>
-          <div class="path-val" id="open-app-val">File Explorer</div>
-        </div>
-        <div class="row-acts" style="flex-wrap:wrap">
-          <select class="lang-sel" id="open-mode-sel" onchange="onOpenModeChange(this.value)"></select>
-          <button class="btn btn-sm" type="button" onclick="pickOpenApp(this)" data-i18n="pick_app_btn">Choose .exe</button>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm btn-danger" onclick="forgetAllDevices()" data-i18n="forget_all">Forget All</button>
         </div>
       </div>
-    </div>
-  </section>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="clip-tools" style="margin-bottom:8px">
+          <label class="chk"><input type="checkbox" id="req-pair-chk" onchange="toggleSetting('require_pairing', this.checked)"><span data-i18n="req_pair_lbl">Require PIN / Approve</span></label>
+          <label class="chk"><input type="checkbox" id="usb-tun-chk" onchange="toggleSetting('usb_tunnel_enabled', this.checked)"><span data-i18n="usb_tun_lbl">USB Tunnel (ADB)</span></label>
+        </div>
+        <div class="list-scroll hidden" id="pending-dev-wrap" style="margin-bottom:8px"><ul class="list" id="pending-dev-list"></ul></div>
+        <div class="list-scroll" style="max-height:170px"><ul class="list" id="trusted-dev-list"></ul></div>
+      </div></div></div>
+    </section>
 
-  <section class="card hidden" id="laptop-push-card">
-    <div class="card-head"><span class="label" data-i18n="send_to_phone">Send to Phone</span></div>
-    <button class="btn btn-primary btn-full" id="pick-local-btn" onclick="pickLocalFiles()" data-i18n="pick_pc_files">Choose files from PC</button>
-  </section>
-
-  <section class="card hidden" id="shelf-card">
-    <div class="card-head">
-      <span class="label" data-i18n="shelf_lbl">Staging Shelf</span>
-      <div class="row-acts">
-        <button class="btn btn-sm btn-primary" onclick="dispatchShelf(false)" data-i18n="send_all">Send all</button>
-        <button class="btn btn-sm" onclick="dispatchShelf(true)" data-i18n="zip_send">Zip &amp; Send</button>
-        <button class="btn btn-sm btn-danger" onclick="clearShelf()" data-i18n="clear">Clear</button>
+    <!-- P2: Connect Phone / QR (Auto-collapses once >=1 trusted device; auto-expands if 0) -->
+    <section class="panel acc" id="laptop-qr-card" data-acc="laptop-qr-card">
+      <div class="acc-head" onclick="toggleAccordion('laptop-qr-card', true)">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <div class="acc-title-wrap">
+            <div class="acc-title-line">
+              <span class="panel-title" data-i18n="connect_phone">Connect Phone / QR</span>
+            </div>
+            <div class="acc-summary" id="qr-hdr-summary" title="">-</div>
+          </div>
+        </div>
       </div>
-    </div>
-    <ul class="list" id="shelf-list"></ul>
-  </section>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="qr-stack">
+          <div class="qr-top">
+            <div class="qr-frame" id="qr-box"></div>
+            <div class="qr-info">
+              <p class="muted" data-i18n="qr_hint">Tap your PC in the Android app (1-tap discovery) or scan QR once.</p>
+              <div class="ip-tabs" id="ip-tabs"></div>
+            </div>
+          </div>
+          <div class="url-row">
+            <div class="url-box" id="active-url" title="">-</div>
+            <button class="btn btn-sm" id="copy-url-btn" onclick="copyActiveUrl(this)" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+      </div></div></div>
+    </section>
 
-  <section class="card hidden" id="inbox-card">
-    <div class="card-head">
-      <span class="label" id="inbox-title">From PC</span>
-      <button class="btn btn-sm btn-danger hidden" id="clear-inbox-btn" onclick="clearInbox()" data-i18n="clear">Clear</button>
-    </div>
-    <ul class="list" id="inbox-list"></ul>
-  </section>
-
-  <section class="card hidden" id="phone-upload-card">
-    <div class="card-head"><span class="label" data-i18n="send_to_pc">Send to PC</span></div>
-    <label class="drop" id="drop-zone">
-      <input type="file" id="phone-file-input" multiple>
-      <div class="drop-title" data-i18n="pick_phone_files">Choose files to send</div>
-      <div class="muted" data-i18n="upload_hint">Automatic parallel chunked upload with resume</div>
-    </label>
-    <div class="prog-list" id="prog-list"></div>
-    <div class="hint" id="speed-advisor"></div>
-  </section>
-
-  <section class="card" id="clipboard-card">
-    <div class="card-head">
-      <span class="label" data-i18n="clip_lbl">Clipboard &amp; Notes (Text / Image)</span>
-      <button class="btn btn-sm btn-danger hidden" id="clear-clip-btn" onclick="clearClipboard()" data-i18n="clear">Clear</button>
-    </div>
-    <form class="clip-form" onsubmit="return sendClipboardText(event)">
-      <input class="clip-input" id="clip-input" type="text" placeholder="Type/paste text, link, OTP, or paste an image..." autocomplete="off">
-      <label class="btn btn-sm" style="cursor:pointer" data-i18n="clip_img_btn">Image<input type="file" id="clip-img-in" accept="image/*" style="display:none" onchange="sendClipboardImageFile(this)"></label>
-      <button class="btn btn-primary" type="submit" data-i18n="send">Send</button>
-    </form>
-    <div class="clip-tools hidden" id="laptop-clip-tools">
-      <button class="btn btn-sm" type="button" onclick="pushLaptopClipboard(this)" data-i18n="push_pc_clip">Send PC Clipboard / Screenshot</button>
-      <label class="chk"><input type="checkbox" id="auto-push-chk" onchange="toggleSetting('auto_push_clipboard', this.checked)"><span data-i18n="auto_push_lbl">Auto-sync PC → Phone (Text &amp; Image)</span></label>
-      <label class="chk"><input type="checkbox" id="auto-copy-chk" onchange="toggleSetting('auto_copy_clipboard', this.checked)"><span data-i18n="auto_copy_lbl">Auto-copy incoming from Phone</span></label>
-      <label class="chk"><input type="checkbox" id="auto-url-chk" onchange="toggleSetting('auto_open_url', this.checked)"><span data-i18n="auto_url_lbl">Auto-open URLs from Phone</span></label>
-    </div>
-    <ul class="list" id="clip-list"></ul>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <span class="label" id="browser-title">Folder</span>
-      <button class="btn btn-sm" onclick="loadDir(currentPath)" data-i18n="reload">Reload</button>
-    </div>
-    <div class="crumb" id="breadcrumb"></div>
-    <ul class="list" id="file-list"></ul>
-  </section>
-
-  <section class="card hidden" id="updates-card">
-    <div class="card-head">
-      <span class="label" data-i18n="upd_lbl">Versions &amp; Updates (PC / Android)</span>
-      <div class="row-acts">
-        <span class="muted" id="upd-cur-lbl" style="font-size:12px">v5.1.0</span>
-        <button class="btn btn-sm" id="upd-check-btn" onclick="checkUpdates(this)" data-i18n="upd_check">Check Updates</button>
+    <!-- P3: Folder Paths & Auto-Open (Default Collapsed with 1-line ellipsis summary + tooltip) -->
+    <section class="panel acc collapsed" id="laptop-dir-card" data-acc="laptop-dir-card">
+      <div class="acc-head" onclick="toggleAccordion('laptop-dir-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <div class="acc-title-wrap">
+            <div class="acc-title-line">
+              <span class="panel-title" data-i18n="folders">Folders &amp; Auto-Open</span>
+            </div>
+            <div class="acc-summary" id="dir-hdr-summary" title="">-</div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="muted" id="upd-msg" style="font-size:12px;margin-bottom:8px"></div>
-    <ul class="list" id="upd-list"></ul>
-  </section>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="path-rows">
+          <div class="path-row">
+            <div class="path-meta">
+              <div class="path-tag" data-i18n="recv_dir_lbl">Incoming (Phone → PC)</div>
+              <div class="path-val" id="receive-dir-val" title="">-</div>
+            </div>
+            <button class="btn btn-sm" onclick="pickDir('receive', this)" data-i18n="change">Change</button>
+          </div>
+          <div class="path-row">
+            <div class="path-meta">
+              <div class="path-tag" data-i18n="share_dir_lbl">Shared (PC → Phone)</div>
+              <div class="path-val" id="share-dir-val" title="">-</div>
+            </div>
+            <button class="btn btn-sm" onclick="pickDir('share', this)" data-i18n="change">Change</button>
+          </div>
+          <div class="path-row" style="flex-direction:column;align-items:stretch;gap:7px">
+            <label class="chk" style="color:var(--text)"><input type="checkbox" id="auto-open-chk" onchange="toggleSetting('auto_open_received', this.checked)"><span data-i18n="auto_open_lbl">Auto-open received files</span></label>
+            <div class="path-val" id="open-app-val" title="">File Explorer</div>
+            <div class="row-acts" style="justify-content:space-between">
+              <select class="lang-sel" id="open-mode-sel" style="flex:1;min-width:0" onchange="onOpenModeChange(this.value)"></select>
+              <button class="btn btn-sm" type="button" onclick="pickOpenApp(this)" data-i18n="pick_app_btn">Choose .exe</button>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+    </section>
 
-  <section class="card hidden" id="devices-card">
-    <div class="card-head">
-      <span class="label" data-i18n="dev_lbl">Trusted Devices &amp; USB Tunnel</span>
-      <button class="btn btn-sm btn-danger" onclick="forgetAllDevices()" data-i18n="forget_all">Forget All</button>
-    </div>
-    <div class="clip-tools">
-      <label class="chk"><input type="checkbox" id="req-pair-chk" onchange="toggleSetting('require_pairing', this.checked)"><span data-i18n="req_pair_lbl">Require PIN / Approve for new devices</span></label>
-      <label class="chk"><input type="checkbox" id="usb-tun-chk" onchange="toggleSetting('usb_tunnel_enabled', this.checked)"><span data-i18n="usb_tun_lbl">Auto USB Tunnel (ADB)</span></label>
-      <span class="badge hidden" id="usb-badge" style="color:var(--ok)">USB</span>
-    </div>
-    <ul class="list" id="pending-dev-list" style="margin-bottom:8px"></ul>
-    <ul class="list" id="trusted-dev-list"></ul>
-  </section>
-
-  <section class="card hidden" id="history-card">
-    <div class="card-head">
-      <span class="label" data-i18n="hist_lbl">Transfer History (Last 20)</span>
-      <button class="btn btn-sm btn-danger" onclick="clearHistory()" data-i18n="clear">Clear</button>
-    </div>
-    <ul class="list" id="history-list"></ul>
-  </section>
-
-  <section class="card hidden" id="pnotif-card">
-    <div class="card-head">
-      <span class="label" data-i18n="pnotif_lbl">Phone Notifications &amp; OTP</span>
-      <div class="row-acts">
-        <label class="chk"><input type="checkbox" id="auto-otp-chk" onchange="toggleSetting('auto_copy_otp', this.checked)"><span data-i18n="auto_otp_lbl">Auto-copy OTP</span></label>
-        <button class="btn btn-sm btn-danger" onclick="clearPhoneNotifs()" data-i18n="clear">Clear</button>
+    <!-- P4: Versions & Updates (Default Collapsed, Resilient Offline/Rate-Limit Error UX) -->
+    <section class="panel acc collapsed" id="updates-card" data-acc="updates-card">
+      <div class="acc-head" onclick="toggleAccordion('updates-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <div class="acc-title-wrap">
+            <div class="acc-title-line">
+              <span class="panel-title" data-i18n="upd_lbl">Versions &amp; Updates</span>
+              <span class="cnt-badge" id="upd-cur-lbl">v6.0.0</span>
+            </div>
+          </div>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm" id="upd-check-btn" onclick="checkUpdates(this)" data-i18n="upd_check">Check</button>
+        </div>
       </div>
-    </div>
-    <ul class="list" id="pnotif-list"></ul>
-  </section>
-</main>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="upd-err hidden" id="upd-err-box">
+          <span id="upd-err-msg"></span>
+          <button class="btn btn-sm" type="button" onclick="checkUpdates(document.getElementById('upd-check-btn'))" data-i18n="retry">Retry</button>
+        </div>
+        <div class="muted" id="upd-msg" style="margin-bottom:6px"></div>
+        <div class="list-scroll" style="max-height:210px"><ul class="list" id="upd-list"></ul></div>
+      </div></div></div>
+    </section>
+  </aside>
+
+  <!-- RIGHT MAIN WORKSPACE: Active Transfer District -->
+  <main class="main-col">
+    <!-- Primary Action Strip (PC Local Above-the-Fold) -->
+    <section class="panel panel-pad hidden" id="laptop-push-card">
+      <div class="action-bar">
+        <div class="action-bar-meta">
+          <div class="action-bar-title" data-i18n="send_to_phone">Send to Phone</div>
+          <div class="action-bar-sub" data-i18n="send_shortcut_hint">Or highlight files in Windows Explorer and double-tap Ctrl / right-click while dragging.</div>
+        </div>
+        <button class="btn btn-primary" id="pick-local-btn" onclick="pickLocalFiles()" data-i18n="pick_pc_files">Choose files from PC</button>
+      </div>
+    </section>
+
+    <!-- Phone Upload Card (Remote Phone Browser) -->
+    <section class="panel panel-pad hidden" id="phone-upload-card">
+      <div class="action-bar" style="margin-bottom:10px">
+        <div class="action-bar-title" data-i18n="send_to_pc">Send to PC</div>
+      </div>
+      <label class="drop" id="drop-zone">
+        <input type="file" id="phone-file-input" multiple>
+        <div class="drop-title" data-i18n="pick_phone_files">Choose files to send</div>
+        <div class="muted" data-i18n="upload_hint">Automatic parallel chunked upload with resume</div>
+      </label>
+      <div class="prog-list" id="prog-list"></div>
+    </section>
+
+    <!-- Staging Shelf (Auto-visible when queued) -->
+    <section class="panel acc hidden" id="shelf-card" data-acc="shelf-card">
+      <div class="acc-head" onclick="toggleAccordion('shelf-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" data-i18n="shelf_lbl">Staging Shelf</span>
+          <span class="cnt-badge" id="shelf-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm btn-primary" onclick="dispatchShelf(false)" data-i18n="send_all">Send all</button>
+          <button class="btn btn-sm" onclick="dispatchShelf(true)" data-i18n="zip_send">Zip &amp; Send</button>
+          <button class="btn btn-sm btn-danger" onclick="clearShelf()" data-i18n="clear">Clear</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="list-scroll"><ul class="list" id="shelf-list"></ul></div>
+      </div></div></div>
+    </section>
+
+    <!-- Shared to Phone / From PC (Collapsible > with count badge) -->
+    <section class="panel acc hidden" id="inbox-card" data-acc="inbox-card">
+      <div class="acc-head" onclick="toggleAccordion('inbox-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" id="inbox-title">Shared to Phone</span>
+          <span class="cnt-badge ok" id="inbox-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm btn-danger hidden" id="clear-inbox-btn" onclick="clearInbox()" data-i18n="clear">Clear</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="list-scroll"><ul class="list" id="inbox-list"></ul></div>
+      </div></div></div>
+    </section>
+
+    <!-- Incoming Files / PC Shared Folder (Collapsible > with count badge) -->
+    <section class="panel acc" id="browser-card" data-acc="browser-card">
+      <div class="acc-head" onclick="toggleAccordion('browser-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" id="browser-title">Incoming Files (Phone → PC)</span>
+          <span class="cnt-badge" id="files-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm" onclick="loadDir(currentPath)" data-i18n="reload">Reload</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="crumb" id="breadcrumb"></div>
+        <div class="list-scroll tall"><ul class="list" id="file-list"></ul></div>
+      </div></div></div>
+    </section>
+
+    <!-- Clipboard & Notes (Collapsible > with count badge & 1-line multi-line preview) -->
+    <section class="panel acc" id="clipboard-card" data-acc="clipboard-card">
+      <div class="acc-head" onclick="toggleAccordion('clipboard-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" data-i18n="clip_lbl">Clipboard &amp; Notes (Text / Image)</span>
+          <span class="cnt-badge" id="clip-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm btn-danger hidden" id="clear-clip-btn" onclick="clearClipboard()" data-i18n="clear">Clear</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <form class="clip-form" onsubmit="return sendClipboardText(event)">
+          <input class="clip-input" id="clip-input" type="text" placeholder="Type/paste text, link, OTP, or paste an image..." autocomplete="off">
+          <label class="btn btn-sm" style="cursor:pointer" data-i18n="clip_img_btn">Image<input type="file" id="clip-img-in" accept="image/*" style="display:none" onchange="sendClipboardImageFile(this)"></label>
+          <button class="btn btn-primary btn-sm" type="submit" data-i18n="send">Send</button>
+        </form>
+        <div class="clip-tools hidden" id="laptop-clip-tools">
+          <button class="btn btn-sm" type="button" onclick="pushLaptopClipboard(this)" data-i18n="push_pc_clip">Send PC Clipboard</button>
+          <label class="chk"><input type="checkbox" id="auto-push-chk" onchange="toggleSetting('auto_push_clipboard', this.checked)"><span data-i18n="auto_push_lbl">Auto-sync PC → Phone</span></label>
+          <label class="chk"><input type="checkbox" id="auto-copy-chk" onchange="toggleSetting('auto_copy_clipboard', this.checked)"><span data-i18n="auto_copy_lbl">Auto-copy from Phone</span></label>
+          <label class="chk"><input type="checkbox" id="auto-url-chk" onchange="toggleSetting('auto_open_url', this.checked)"><span data-i18n="auto_url_lbl">Auto-open URLs</span></label>
+        </div>
+        <div class="list-scroll"><ul class="list" id="clip-list"></ul></div>
+      </div></div></div>
+    </section>
+
+    <!-- Phone Notifications & OTP (Default Collapsed) -->
+    <section class="panel acc collapsed hidden" id="pnotif-card" data-acc="pnotif-card">
+      <div class="acc-head" onclick="toggleAccordion('pnotif-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" data-i18n="pnotif_lbl">Phone Notifications &amp; OTP</span>
+          <span class="cnt-badge" id="pnotif-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <label class="chk"><input type="checkbox" id="auto-otp-chk" onchange="toggleSetting('auto_copy_otp', this.checked)"><span data-i18n="auto_otp_lbl">Auto-copy OTP</span></label>
+          <button class="btn btn-sm btn-danger" onclick="clearPhoneNotifs()" data-i18n="clear">Clear</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="list-scroll"><ul class="list" id="pnotif-list"></ul></div>
+      </div></div></div>
+    </section>
+
+    <!-- Transfer History (Last 20, Default Collapsed) -->
+    <section class="panel acc collapsed hidden" id="history-card" data-acc="history-card">
+      <div class="acc-head" onclick="toggleAccordion('history-card')">
+        <div class="acc-head-main">
+          <span class="acc-chev">&gt;</span>
+          <span class="panel-title" data-i18n="hist_lbl">Transfer History (Last 20)</span>
+          <span class="cnt-badge" id="hist-cnt">0</span>
+        </div>
+        <div class="acc-acts" onclick="event.stopPropagation()">
+          <button class="btn btn-sm btn-danger" onclick="clearHistory()" data-i18n="clear">Clear</button>
+        </div>
+      </div>
+      <div class="acc-body"><div class="acc-body-in"><div class="acc-inner">
+        <div class="list-scroll"><ul class="list" id="history-list"></ul></div>
+      </div></div></div>
+    </section>
+  </main>
+</div>
 
 <div class="modal hidden" id="pair-modal">
   <div class="modal-box" style="max-width:380px">
-    <div class="modal-head"><span class="row-name" data-i18n="pair_title">Device Pairing Required</span></div>
+    <div class="modal-head"><span class="panel-title" data-i18n="pair_title">Device Pairing Required</span></div>
     <div class="modal-body" style="text-align:left;display:flex;flex-direction:column;gap:10px">
       <p class="muted" id="pair-status-msg" data-i18n="pair_hint">Approve this device on your PC Dashboard or enter the 4-digit PIN shown on PC.</p>
       <div class="clip-form" style="margin:0">
@@ -561,7 +898,7 @@ body {
 <div class="modal hidden" id="preview-modal" onclick="if(event.target===this)closePreview()">
   <div class="modal-box">
     <div class="modal-head">
-      <span class="row-name" id="preview-title">Preview</span>
+      <span class="panel-title" id="preview-title">Preview</span>
       <button class="btn btn-sm" onclick="closePreview()" data-i18n="close">Close</button>
     </div>
     <div class="modal-body" id="preview-body"></div>
@@ -572,8 +909,8 @@ body {
   <div class="modal-box" style="max-width:600px">
     <div class="modal-head">
       <div style="display:flex;align-items:center;gap:8px">
-        <span class="row-name" data-i18n="help_title">Help Center</span>
-        <span class="badge" id="help-ver-badge">v5.1.0</span>
+        <span class="panel-title" data-i18n="help_title">Help Center</span>
+        <span class="badge" id="help-ver-badge">v6.0.0</span>
       </div>
       <button class="btn btn-sm" onclick="closeHelpModal()" data-i18n="close">Close</button>
     </div>
@@ -581,10 +918,11 @@ body {
       <div class="help-tour-bar">
         <div>
           <div class="help-item-t" data-i18n="help_tour_title">Interactive Walkthrough</div>
-          <div class="help-item-d" data-i18n="help_tour_sub">Replay the guided spotlight tour anytime.</div>
+          <div class="help-item-d" data-i18n="help_tour_sub">Replay the quick 5-step tour or full deep-dive tour anytime.</div>
         </div>
         <div class="row-acts">
-          <button class="btn btn-sm btn-primary" type="button" onclick="replayTour('onboarding')" data-i18n="tour_full_btn">Full Tour</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="replayTour('onboarding')" data-i18n="tour_quick_btn">Quick Tour</button>
+          <button class="btn btn-sm" type="button" onclick="replayTour('full')" data-i18n="tour_full_deep">Full Tour</button>
           <button class="btn btn-sm" type="button" onclick="replayTour('major_update')" data-i18n="tour_new_btn">What's New</button>
         </div>
       </div>
@@ -654,299 +992,319 @@ const PREVIEW_AUD = new Set(["mp3", "wav", "m4a", "ogg"]);
 const I18N = {
   en: {
     connecting: "Connecting", connected: "Connected", reconnecting: "Reconnecting",
-    connect_phone: "Connect Phone", copy: "Copy", copied: "Copied",
-    qr_hint: "Connect via Android app (1-tap discovery) or scan QR once. You can close this tab when using Tray + Ctrl+Drag.",
-    folders: "Folder Paths", recv_dir_lbl: "Incoming (Phone → PC)", share_dir_lbl: "Shared (PC → Phone)", change: "Change",
+    connect_phone: "Connect Phone / QR", qr_show_sub: "Connect another device · Show QR", copy: "Copy", copied: "Copied",
+    qr_hint: "Tap your PC in the Android app (1-tap discovery) or scan QR once.",
+    folders: "Folders & Auto-Open", recv_dir_lbl: "Incoming (Phone → PC)", share_dir_lbl: "Shared (PC → Phone)", change: "Change",
     send_to_phone: "Send to Phone", pick_pc_files: "Choose files from PC",
+    send_shortcut_hint: "Or highlight files in Windows Explorer and double-tap Ctrl / right-click while dragging.",
     shelf_lbl: "Staging Shelf", send_all: "Send all", zip_send: "Zip & Send", clear: "Clear",
     inbox_local: "Shared to Phone", inbox_phone: "From PC",
     browser_local: "Incoming Files (Phone → PC)", browser_phone: "PC Shared Folder",
     send_to_pc: "Send to PC", pick_phone_files: "Choose files to send", upload_hint: "Automatic parallel chunked upload with resume",
     clip_lbl: "Clipboard & Notes (Text / Image)", clip_ph: "Type/paste text, link, OTP, or paste an image...",
-    clip_img_btn: "Image", send: "Send", push_pc_clip: "Send PC Clipboard / Screenshot",
-    auto_push_lbl: "Auto-sync PC → Phone (Text & Image)", auto_copy_lbl: "Auto-copy incoming from Phone",
-    auto_open_lbl: "Auto-open received files", open_explorer: "File Explorer (Highlight file)",
-    open_default: "System Default App", open_custom: "Custom App (.exe)", pick_app_btn: "Choose .exe", open_local: "Open",
-    upd_lbl: "Versions & Updates (PC / Android)", upd_check: "Check Updates", upd_update: "Update",
+    clip_img_btn: "Image", send: "Send", push_pc_clip: "Send PC Clipboard",
+    auto_push_lbl: "Auto-sync PC → Phone", auto_copy_lbl: "Auto-copy from Phone",
+    auto_open_lbl: "Auto-open received files", open_explorer: "File Explorer",
+    open_default: "Default App", open_custom: "Custom (.exe)", pick_app_btn: "Choose .exe", open_local: "Open",
+    upd_lbl: "Versions & Updates", upd_check: "Check", upd_update: "Update", retry: "Retry",
     upd_rollback: "Rollback", upd_stay: "Stay", upd_push_apk: "Push APK", upd_installed: "Installed",
-    upd_cached: "Offline ready", upd_none: "No releases fetched yet. Click Check Updates.", upd_avail: "Update",
-    dev_lbl: "Trusted Devices & USB Tunnel", forget_all: "Forget All", forget_one: "Forget", approve: "Approve",
-    req_pair_lbl: "Require PIN / Approve for new devices", usb_tun_lbl: "Auto USB Tunnel (ADB)",
+    upd_cached: "Offline ready", upd_none: "No releases fetched yet. Click Check.", upd_avail: "Update", upd_offline: "Offline",
+    err_offline_dns: "Offline or DNS unavailable — cannot reach GitHub right now. Cached local versions remain available for offline rollback.",
+    err_timeout_reset: "Connection to GitHub timed out or was interrupted. Check your internet and click Retry.",
+    err_rate_limit: "GitHub API rate limit reached. Wait a few minutes before retrying, or use locally cached versions below.",
+    err_ssl_captive: "Secure connection blocked (SSL error or Wi-Fi captive portal). Check your network sign-in and retry.",
+    err_network_error: "Unable to reach GitHub Releases right now. Check your connection or use locally cached versions below.",
+    dev_lbl: "Trusted Devices & USB", forget_all: "Forget All", forget_one: "Forget", approve: "Approve",
+    req_pair_lbl: "Require PIN / Approve", usb_tun_lbl: "USB Tunnel (ADB)",
     no_devices: "No trusted devices yet", hist_lbl: "Transfer History (Last 20)", no_history: "No recent transfers",
     resend: "Re-send", pair_title: "Device Pairing Required", pair_hint: "Approve this device on your PC Dashboard or enter the 4-digit PIN shown on PC.", verify: "Verify",
-    auto_url_lbl: "Auto-open URLs from Phone", pnotif_lbl: "Phone Notifications & OTP", auto_otp_lbl: "Auto-copy OTP", no_pnotifs: "No mirrored notifications yet", copy_otp: "Copy OTP",
+    auto_url_lbl: "Auto-open URLs", pnotif_lbl: "Phone Notifications & OTP", auto_otp_lbl: "Auto-copy OTP", no_pnotifs: "No mirrored notifications yet", copy_otp: "Copy OTP",
+    chip_pin_lbl: "Pending PIN", chip_otp_lbl: "OTP",
     reload: "Reload", close: "Close", download: "Download", open: "Open", remove: "Remove",
     no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
     clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
     preparing: "Preparing", done: "Done", failed_start: "Failed to start", interrupted: "Interrupted — re-select file to resume",
     help_title: "Help Center", help_tour_title: "Interactive Walkthrough",
-    help_tour_sub: "Replay the guided spotlight tour anytime.",
-    tour_full_btn: "Full Tour", tour_new_btn: "What's New",
+    help_tour_sub: "Replay the quick 5-step tour or full deep-dive tour anytime.",
+    tour_quick_btn: "Quick Tour", tour_full_deep: "Full Tour", tour_new_btn: "What's New",
     help_guide_hdr: "Quick Guide", help_faq_hdr: "Troubleshooting",
     tour_step_lbl: "Step", tour_skip: "Skip tour", tour_back: "Back", tour_next: "Next", tour_done: "Done",
     rel_major: "MAJOR", rel_small: "SMALL",
-    t_qr_t: "Connect Phone Instantly",
-    t_qr_d: "Scan this QR once or open the Android app for 1-tap auto-discovery on the same Wi-Fi or USB cable.",
-    t_dir_t: "Folders & Auto-Open App",
-    t_dir_d: "Pick where incoming phone files are saved and choose whether they open in File Explorer, WinRAR, or a custom .exe.",
+    t_dev_t: "Trusted Devices & Pairing First",
+    t_dev_d: "Approve new phones with 1 click or a 4-digit PIN right at the top of the sidebar, forget devices anytime, or plug in USB for automatic ADB tunneling.",
+    t_qr_t: "Smart Connect QR",
+    t_qr_d: "Open when no phone is paired yet, then automatically collapses out of your way once paired (and re-expands if you forget all devices).",
     t_push_t: "Send Files & Multi-Select",
-    t_push_d: "Click here to share files zero-copy, or select multiple items in Windows Explorer and double-tap Ctrl / shake / right-click while dragging.",
+    t_push_d: "Click here to share files zero-copy, or highlight multiple files in Windows Explorer and double-tap Ctrl / right-click while dragging.",
     t_up_t: "Fast Parallel Upload",
     t_up_d: "Pick or drop files here to stream straight to your PC with automatic parallel chunking and resume.",
-    t_clip_t: "2-Way Clipboard & Images",
-    t_clip_d: "Text, links, OTPs, and screenshots sync automatically between PC and Phone without manual copy-paste.",
-    t_dev_t: "Trusted Devices & USB Tunnel",
-    t_dev_d: "Approve new phones with 1 click or a 4-digit PIN, forget devices anytime, or plug in USB for automatic ADB tunneling.",
-    t_upd_t: "In-App Versions & Rollback",
-    t_upd_d: "Check GitHub Releases directly here to Update, Stay on current version, Rollback offline, or push the APK over LAN.",
-    t_help_t: "Help Center & Replay Tour",
-    t_help_d: "Need a refresher? Click ? anytime to read the quick guide, troubleshoot issues, or replay this walkthrough.",
-    t_new_multi_t: "Multi-File Explorer Batch",
-    t_new_multi_d: "Highlight multiple files in Explorer and double-tap Ctrl to beam the whole batch to your phone into one Batch folder.",
-    t_new_upd_t: "Smart Update & Rollback",
-    t_new_upd_d: "Every release is tagged MAJOR or SMALL. Major releases highlight new features; small updates stay out of your way.",
-    t_new_dev_t: "Device Trust Controls",
-    t_new_dev_d: "Manage trusted phones with PIN/Approve, Forget, or Forget All, plus automatic USB ADB tunnel detection.",
-    t_new_otp_t: "Mirrored Notifications & OTP",
-    t_new_otp_d: "View phone notifications here and auto-copy 4-8 digit OTP codes straight into your PC clipboard.",
-    hg_1_t: "1. Zero-Drag Multi-File (Windows Explorer)",
-    hg_1_d: "Select one or multiple files in File Explorer or Desktop, then double-tap Ctrl (or right-click while dragging / shake the mouse) to open the Drop Ring and send them instantly.",
-    hg_2_t: "2. 2-Way Clipboard & Screenshots",
-    hg_2_d: "Copying text or taking a screenshot on PC syncs to Android automatically. On Android, use the persistent notification 'Send Clipboard' button, Quick Settings tile, or text-selection 'Send to PC' without opening the app.",
-    hg_3_t: "3. Auto-Open Received Files",
-    hg_3_d: "Choose File Explorer (highlights the file), System Default App, WinRAR, 7-Zip, or any custom .exe on PC. On Android, pick ZArchiver or your preferred file manager.",
-    hg_4_t: "4. In-App Update, Stay & Rollback",
-    hg_4_d: "Use Versions & Updates to switch versions with 1 click (up to 3 local EXE versions cached for instant offline rollback) or push the APK directly to your phone over LAN.",
-    hf_1_t: "Phone cannot reach PC?",
-    hf_1_d: "Make sure both devices are on the same Wi-Fi/hotspot, check Windows Firewall allows WirelessUP on port 8080, or switch the IP tab above if you have VPN/virtual adapters. You can also plug in USB with ADB enabled.",
-    hf_2_t: "Pairing prompt / want to reset access?",
-    hf_2_d: "Approve the phone in Trusted Devices (1 click) or type the 4-digit PIN. Click 'Forget' or 'Forget All' to revoke access immediately.",
-    hf_3_t: "Walkthrough did not pop up after update?",
-    hf_3_d: "By design, Small Updates (MINOR/PATCH bugfixes) never interrupt you automatically. Only First Install and Major Updates auto-launch the tour; you can replay it here anytime.",
-    hf_4_t: "Keyboard shortcuts during tour",
-    hf_4_d: "Press ArrowLeft / ArrowRight to move between steps, or Esc to close and save your progress immediately.",
+    t_browser_t: "Incoming Files Browser",
+    t_browser_d: "Compact single-line rows let you preview, open in Explorer/WinRAR, or download incoming files without scroll clutter.",
+    t_clip_t: "2-Way Clipboard & Screenshots",
+    t_clip_d: "Text, links, OTPs, and screenshots sync automatically. Multi-line text stays compact on 1 line with full tooltip on hover.",
+    t_dir_t: "Folders & Auto-Open App",
+    t_dir_d: "Collapsed cleanly after setup while keeping a 1-line summary in the header. Open anytime to switch incoming folder or auto-open app.",
+    t_upd_t: "Resilient Version Manager",
+    t_upd_d: "Uses ETag caching (304) to save GitHub quota, shows plain-language offline diagnostics, and supports 1-click Update, Stay, or offline Rollback.",
+    t_otp_t: "Phone Notifications & OTP",
+    t_otp_d: "Stays neatly collapsed until needed — click the topbar OTP chip to jump straight here and copy 4–8 digit verification codes.",
+    t_hist_t: "Transfer History (Last 20)",
+    t_hist_d: "Collapsed by default with count badge so your workspace stays clean. Expand anytime to open or re-send recent transfers.",
+    t_help_t: "Help Center & Replay Tours",
+    t_help_d: "Click ? anytime for guides, troubleshooting, Quick Tour, or Full Tour. Use Arrow keys and Esc during any walkthrough.",
+    hg_1_t: "1. Desktop Landscape Workbench",
+    hg_1_d: "Left sticky sidebar keeps Connection, Trusted Devices, Folders, and Updates within reach; right workspace focuses on active file transfers and clipboard. Click any > header to fold or expand sections.",
+    hg_2_t: "2. Zero-Drag Multi-File (Windows Explorer)",
+    hg_2_d: "Box-select multiple files in File Explorer or Desktop, then double-tap Ctrl (or right-click while dragging / shake the mouse) to launch the Drop Ring and send as one Batch folder.",
+    hg_3_t: "3. 2-Way Clipboard Without Opening Android App",
+    hg_3_d: "PC copies & screenshots push automatically. On Android, tap 'Send Clipboard' on the persistent notification, use the Quick Settings tile, or select text → 'Send to PC'.",
+    hg_4_t: "4. Offline-Safe Updates & Rollback",
+    hg_4_d: "Check GitHub Releases using ETag/304 caching. Up to 3 local EXE versions remain cached for 1-second offline rollback even without internet.",
+    hf_1_t: "Offline / DNS / Rate-limit in Versions?",
+    hf_1_d: "WirelessUP translates network, DNS, timeout, SSL/captive-portal, and GitHub rate-limit errors into plain language and keeps cached local versions ready for rollback.",
+    hf_2_t: "Where did the QR code go?",
+    hf_2_d: "Once at least one phone is trusted, QR auto-collapses to save sidebar space. Click 'Connect Phone / QR' to reveal it, or it auto-expands if you click Forget All.",
+    hf_3_t: "Walkthrough behavior on updates",
+    hf_3_d: "First Install and Major Updates (like v6.0.0) run a concise 5–6 step spotlight tour. Small Updates (MINOR/PATCH bugfixes) stay completely silent.",
+    hf_4_t: "Keyboard controls during tour",
+    hf_4_d: "Press ArrowLeft / ArrowRight to navigate steps, or Esc to dismiss and persist completion immediately.",
   },
   zh: {
     connecting: "连接中", connected: "已连接", reconnecting: "重连中",
-    connect_phone: "连接手机", copy: "复制", copied: "已复制",
-    qr_hint: "可通过安卓 App 一键发现连接，或扫码连接。开启托盘 + Ctrl+拖拽 后可关闭此页面。",
-    folders: "文件夹路径", recv_dir_lbl: "接收目录 (手机 → 电脑)", share_dir_lbl: "共享目录 (电脑 → 手机)", change: "更改",
+    connect_phone: "连接手机 / 二维码", qr_show_sub: "连接新设备 · 展开二维码", copy: "复制", copied: "已复制",
+    qr_hint: "在安卓 App 中一键发现连接，或扫码连接一次。",
+    folders: "文件夹与自动打开", recv_dir_lbl: "接收目录 (手机 → 电脑)", share_dir_lbl: "共享目录 (电脑 → 手机)", change: "更改",
     send_to_phone: "发送到手机", pick_pc_files: "选择电脑文件",
+    send_shortcut_hint: "或在资源管理器框选多个文件后双击 Ctrl / 拖动时右键发送。",
     shelf_lbl: "暂存架", send_all: "全部发送", zip_send: "打包并发送", clear: "清空",
     inbox_local: "正在分享给手机", inbox_phone: "来自电脑",
     browser_local: "接收文件 (手机 → 电脑)", browser_phone: "电脑共享目录",
     send_to_pc: "发送到电脑", pick_phone_files: "选择要发送的文件", upload_hint: "多线程分片并行上传，支持断点续传",
     clip_lbl: "剪贴板与笔记 (文字 / 图片)", clip_ph: "输入或粘贴文字、链接、验证码，或直接粘贴图片...",
-    clip_img_btn: "图片", send: "发送", push_pc_clip: "发送电脑剪贴板 / 截图",
-    auto_push_lbl: "自动同步 电脑 → 手机 (文字与图片)", auto_copy_lbl: "自动写入手机发来的文字/图片到电脑剪贴板",
-    auto_open_lbl: "收到文件后自动打开", open_explorer: "资源管理器 (定位文件)",
-    open_default: "系统默认应用", open_custom: "自定义程序 (.exe)", pick_app_btn: "选择 .exe", open_local: "打开",
-    upd_lbl: "版本与更新 (电脑 / 安卓)", upd_check: "检查更新", upd_update: "更新",
-    upd_rollback: "回退", upd_stay: "保持当前", upd_push_apk: "推送 APK 到手机", upd_installed: "当前版本",
-    upd_cached: "本地缓存可用", upd_none: "暂无版本记录，点击检查更新。", upd_avail: "可更新",
-    dev_lbl: "已信任设备与 USB 隧道", forget_all: "全部忘记", forget_one: "忘记", approve: "允许",
-    req_pair_lbl: "新设备首次连接需要 PIN / 确认", usb_tun_lbl: "自动 USB 隧道 (ADB)",
+    clip_img_btn: "图片", send: "发送", push_pc_clip: "发送电脑剪贴板",
+    auto_push_lbl: "自动同步 电脑 → 手机", auto_copy_lbl: "自动写入手机剪贴板",
+    auto_open_lbl: "收到文件后自动打开", open_explorer: "资源管理器",
+    open_default: "默认应用", open_custom: "自定义 (.exe)", pick_app_btn: "选择 .exe", open_local: "打开",
+    upd_lbl: "版本与更新", upd_check: "检查", upd_update: "更新", retry: "重试",
+    upd_rollback: "回退", upd_stay: "保持", upd_push_apk: "推送 APK", upd_installed: "当前版本",
+    upd_cached: "本地缓存可用", upd_none: "暂无版本记录，点击检查。", upd_avail: "可更新", upd_offline: "离线",
+    err_offline_dns: "当前离线或 DNS 解析失败 — 暂时无法连接 GitHub。本地缓存版本仍可直接离线回退。",
+    err_timeout_reset: "连接 GitHub 超时或中断，请检查网络后点击重试。",
+    err_rate_limit: "已达到 GitHub API 速率限制，请稍后再试，或使用下方本地缓存版本。",
+    err_ssl_captive: "安全连接被拦截（SSL 错误或需要 Wi-Fi 网页认证），请检查网络后重试。",
+    err_network_error: "暂时无法获取 GitHub 正式版列表，请检查网络或使用本地缓存版本。",
+    dev_lbl: "已信任设备与 USB", forget_all: "全部忘记", forget_one: "忘记", approve: "允许",
+    req_pair_lbl: "新设备需 PIN / 允许", usb_tun_lbl: "USB 隧道 (ADB)",
     no_devices: "暂无已信任设备", hist_lbl: "传输历史 (最近 20 条)", no_history: "暂无传输记录",
     resend: "重发", pair_title: "需要设备配对", pair_hint: "请在电脑端点击允许，或输入电脑显示的 4 位 PIN 码。", verify: "验证",
-    auto_url_lbl: "收到手机链接后自动打开", pnotif_lbl: "手机通知与验证码 (OTP)", auto_otp_lbl: "自动复制验证码", no_pnotifs: "暂无手机通知", copy_otp: "复制验证码",
+    auto_url_lbl: "自动打开链接", pnotif_lbl: "手机通知与验证码 (OTP)", auto_otp_lbl: "自动复制验证码", no_pnotifs: "暂无手机通知", copy_otp: "复制验证码",
+    chip_pin_lbl: "待确认 PIN", chip_otp_lbl: "验证码",
     reload: "刷新", close: "关闭", download: "下载", open: "打开", remove: "删除",
     no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
     clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
     preparing: "准备中", done: "完成", failed_start: "启动失败", interrupted: "传输中断 — 重新选择文件即可续传",
     help_title: "帮助中心", help_tour_title: "交互式功能引导",
-    help_tour_sub: "随时重新播放高亮引导教程。",
-    tour_full_btn: "完整引导", tour_new_btn: "新功能导览",
+    help_tour_sub: "随时重播 5 步快速导览或完整深度导览。",
+    tour_quick_btn: "快速导览", tour_full_deep: "完整导览", tour_new_btn: "新功能",
     help_guide_hdr: "快速使用指南", help_faq_hdr: "常见问题排查",
     tour_step_lbl: "步骤", tour_skip: "跳过引导", tour_back: "上一步", tour_next: "下一步", tour_done: "完成",
     rel_major: "MAJOR", rel_small: "SMALL",
-    t_qr_t: "快速连接手机",
-    t_qr_d: "打开安卓 App 自动发现一键连接，或使用手机扫码连接同一 Wi-Fi / USB 隧道。",
-    t_dir_t: "目录与自动打开应用",
-    t_dir_d: "设置手机传来的保存目录，并可选择自动用资源管理器、WinRAR 或自定义程序打开。",
+    t_dev_t: "置顶管理已信任设备",
+    t_dev_d: "在左侧栏顶部一键允许新设备或查看 4 位 PIN，随时忘记设备，并自动检测 USB ADB 隧道。",
+    t_qr_t: "智能折叠二维码",
+    t_qr_d: "尚无已配对手机时自动展开；配对后自动折叠省空间，清空信任列表时自动重新展开。",
     t_push_t: "发送与批量多选文件",
-    t_push_d: "点击此处零拷贝分享文件，或在资源管理器框选多个文件后双击 Ctrl / 摇晃鼠标即可批量发送到手机。",
+    t_push_d: "点击立即零拷贝分享，或在资源管理器框选多文件后双击 Ctrl / 拖动右键批量发送。",
     t_up_t: "高速分片并行上传",
-    t_up_d: "选择或拖入文件，自动分片多线程高速上传至电脑并支持断点续传。",
-    t_clip_t: "双向剪贴板与截图同步",
-    t_clip_d: "文字、链接、验证码和截图可在电脑与手机之间自动实时同步。",
-    t_dev_t: "已信任设备与 USB 隧道",
-    t_dev_d: "通过一键允许或 4 位 PIN 授权新设备，随时忘记设备，或插上数据线自动启用 ADB 隧道。",
-    t_upd_t: "应用内版本管理与回退",
-    t_upd_d: "直接在此检查更新、选择升级、保持当前版本、离线回退或局域网推送安卓 APK。",
+    t_up_d: "选择或拖入文件，自动分片多线程高速上传并支持断点续传。",
+    t_browser_t: "紧凑文件列表",
+    t_browser_d: "单行紧凑列表支持预览、直接用资源管理器/WinRAR 打开或下载。",
+    t_clip_t: "双向剪贴板与截图",
+    t_clip_d: "文字、链接、验证码与截图自动同步，多行内容自动单行折叠并悬停显示全文。",
+    t_dir_t: "目录与自动打开应用",
+    t_dir_d: "默认折叠并在标题栏保留一行路径/应用摘要，随时点开修改。",
+    t_upd_t: "容错版本管理与回退",
+    t_upd_d: "支持 ETag (304) 省配额、友好离线/限流提示，以及一键更新、保持或离线回退。",
+    t_otp_t: "手机通知与验证码",
+    t_otp_d: "默认折叠不打扰，点击顶栏 OTP 提示条可立即展开并一键复制验证码。",
+    t_hist_t: "传输历史 (最近 20 条)",
+    t_hist_d: "默认折叠带计数徽章，需要重发或打开历史文件时点击展开。",
     t_help_t: "帮助中心与重播引导",
-    t_help_d: "随时点击右上角 ? 查看指南、排查问题或重新播放交互式引导。",
-    t_new_multi_t: "资源管理器批量发送",
-    t_new_multi_d: "在文件资源管理器中框选多个文件并双击 Ctrl，即可整批发送到手机并归入同一个 Batch 文件夹。",
-    t_new_upd_t: "智能大/小版本更新管理",
-    t_new_upd_d: "版本分为 MAJOR 与 SMALL：重大版本自动展示新功能导览，小版本静默更新不打扰。",
-    t_new_dev_t: "设备信任与一键忘记",
-    t_new_dev_d: "支持 PIN / 一键允许配对、单个忘记或全部忘记，并支持 USB ADB 自动通道。",
-    t_new_otp_t: "手机通知与验证码自动复制",
-    t_new_otp_d: "手机通知同步到电脑，并可自动提取 4-8 位验证码写入电脑剪贴板。",
-    hg_1_t: "1. 资源管理器零拖拽多文件发送",
-    hg_1_d: "在 Windows 资源管理器或桌面框选一个或多个文件，双击 Ctrl（或拖动时右键 / 摇晃鼠标）即可唤出悬浮圈直接发送到手机。",
-    hg_2_t: "2. 双向剪贴板与截图同步",
-    hg_2_d: "电脑复制文字或截图会自动同步到手机；手机端可直接点击常驻通知栏“发送剪贴板”、快捷磁贴或选中文字菜单发送，无需打开 App。",
-    hg_3_t: "3. 收到文件自动打开",
-    hg_3_d: "电脑端可自由选择资源管理器定位、系统默认程序、WinRAR、7-Zip 或任意 .exe；手机端可选 ZArchiver 或任意文件管理器。",
-    hg_4_t: "4. 应用内更新、保持与回退",
-    hg_4_d: "在版本管理中一键切换版本（本地缓存最近 3 个 EXE，断网也能回退），并可直接经局域网推送 APK 到手机。",
-    hf_1_t: "手机连不上电脑？",
-    hf_1_d: "确认设备处于同一 Wi-Fi/热点，放行 Windows 防火墙 8080 端口，或在上方切换正确网卡 IP；也可使用 USB + ADB 自动隧道。",
-    hf_2_t: "配对提示 / 想重置已授权设备？",
-    hf_2_d: "在已信任设备中点击允许或输入 4 位 PIN，点击“忘记”或“全部忘记”即可立即撤销权限。",
-    hf_3_t: "更新后为什么没自动弹出引导？",
-    hf_3_d: "小更新（MINOR/PATCH 修复）默认完全静默不打扰，仅首次安装或大版本更新自动弹出；你随时可在此手动重播。",
-    hf_4_t: "引导模式键盘快捷键",
-    hf_4_d: "支持左右方向键切换步骤，按 Esc 立即关闭并保存进度。",
+    t_help_d: "随时点击 ? 查看指南或重播快速/完整导览，支持方向键与 Esc 控制。",
+    hg_1_t: "1. 桌面横屏双栏工作台",
+    hg_1_d: "左侧粘性边栏集中管理连接、配对、目录与更新；右侧工作区专注文件传输与剪贴板，点击任意 > 即可折叠展开。",
+    hg_2_t: "2. 资源管理器零拖拽多文件发送",
+    hg_2_d: "框选多个文件后双击 Ctrl（或拖动右键/摇晃鼠标）即可唤出悬浮圈批量发送至手机 Batch 目录。",
+    hg_3_t: "3. 免打开手机 App 发送剪贴板",
+    hg_3_d: "电脑复制与截图自动推送；安卓端可通过常驻通知栏按钮、快捷开关磁贴或选中文本菜单直接发送。",
+    hg_4_t: "4. 离线友好的更新与回退",
+    hg_4_d: "支持 ETag/304 缓存与本地 3 版本 EXE 缓存，断网也可秒级回退。",
+    hf_1_t: "检查更新提示离线/限流怎么办？",
+    hf_1_d: "系统已将 DNS、超时、SSL/校园网认证和限流错误转为清晰提示，下方缓存版本仍可直接回退。",
+    hf_2_t: "二维码去哪了？",
+    hf_2_d: "已有信任手机后二维码会自动折叠以节省空间，点击“连接手机 / 二维码”即可展开；全部忘记后会自动重新展开。",
+    hf_3_t: "更新后何时自动弹出引导？",
+    hf_3_d: "仅首次安装或大版本更新（如 v6.0.0）自动播放 5-6 步精简导览，小版本静默不打扰。",
+    hf_4_t: "引导快捷键",
+    hf_4_d: "左右方向键切换步骤，按 Esc 立即关闭并保存进度。",
   },
   ko: {
     connecting: "연결 중", connected: "연결됨", reconnecting: "재연결 중",
-    connect_phone: "휴대폰 연결", copy: "복사", copied: "복사됨",
-    qr_hint: "Android 앱에서 원탭 자동 검색으로 연결하거나 QR을 스캔하세요. 트레이 + Ctrl+드래그 사용 시 이 탭을 닫아도 됩니다.",
-    folders: "폴더 경로", recv_dir_lbl: "수신 폴더 (휴대폰 → PC)", share_dir_lbl: "공유 폴더 (PC → 휴대폰)", change: "변경",
+    connect_phone: "휴대폰 연결 / QR", qr_show_sub: "새 기기 연결 · QR 보기", copy: "복사", copied: "복사됨",
+    qr_hint: "Android 앱에서 원탭 자동 검색하거나 QR을 한 번 스캔하세요.",
+    folders: "폴더 및 자동 열기", recv_dir_lbl: "수신 폴더 (휴대폰 → PC)", share_dir_lbl: "공유 폴더 (PC → 휴대폰)", change: "변경",
     send_to_phone: "휴대폰으로 보내기", pick_pc_files: "PC에서 파일 선택",
+    send_shortcut_hint: "또는 Windows 탐색기에서 여러 파일을 선택하고 Ctrl 두 번 누르기 / 드래그 중 우클릭.",
     shelf_lbl: "임시 보관함", send_all: "모두 보내기", zip_send: "압축 후 보내기", clear: "비우기",
     inbox_local: "휴대폰으로 공유 중", inbox_phone: "PC에서 받음",
     browser_local: "수신 파일 (휴대폰 → PC)", browser_phone: "PC 공유 폴더",
     send_to_pc: "PC로 보내기", pick_phone_files: "보낼 파일 선택", upload_hint: "자동 병렬 청크 업로드 및 이어 올리기 지원",
     clip_lbl: "클립보드 및 메모 (텍스트 / 이미지)", clip_ph: "텍스트, 링크, OTP 입력 또는 이미지 붙여넣기...",
-    clip_img_btn: "이미지", send: "보내기", push_pc_clip: "PC 클립보드 / 스크린샷 보내기",
-    auto_push_lbl: "자동 동기화 PC → 휴대폰 (텍스트/이미지)", auto_copy_lbl: "휴대폰 클립보드(텍스트/이미지) PC 자동 복사",
-    auto_open_lbl: "수신 파일 자동 열기", open_explorer: "파일 탐색기 (파일 강조)",
-    open_default: "시스템 기본 앱", open_custom: "사용자 지정 앱 (.exe)", pick_app_btn: ".exe 선택", open_local: "열기",
-    upd_lbl: "버전 및 업데이트 (PC / Android)", upd_check: "업데이트 확인", upd_update: "업데이트",
-    upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "휴대폰에 APK 전송", upd_installed: "설치됨",
-    upd_cached: "오프라인 캐시됨", upd_none: "가져온 릴리스 없음. 업데이트 확인을 클릭하세요.", upd_avail: "업데이트",
-    dev_lbl: "신뢰할 수 있는 기기 및 USB 터널", forget_all: "모두 삭제", forget_one: "삭제", approve: "승인",
-    req_pair_lbl: "새 기기 연결 시 PIN / 승인 필요", usb_tun_lbl: "자동 USB 터널 (ADB)",
+    clip_img_btn: "이미지", send: "보내기", push_pc_clip: "PC 클립보드 보내기",
+    auto_push_lbl: "자동 동기화 PC → 휴대폰", auto_copy_lbl: "휴대폰 클립보드 자동 복사",
+    auto_open_lbl: "수신 파일 자동 열기", open_explorer: "파일 탐색기",
+    open_default: "기본 앱", open_custom: "사용자 앱 (.exe)", pick_app_btn: ".exe 선택", open_local: "열기",
+    upd_lbl: "버전 및 업데이트", upd_check: "확인", upd_update: "업데이트", retry: "다시 시도",
+    upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "APK 푸시", upd_installed: "설치됨",
+    upd_cached: "오프라인 캐시됨", upd_none: "릴리스 목록 없음. 확인을 클릭하세요.", upd_avail: "업데이트", upd_offline: "오프라인",
+    err_offline_dns: "오프라인 또는 DNS 오류 — GitHub에 연결할 수 없습니다. 로컬 캐시 버전으로 오프라인 롤백이 가능합니다.",
+    err_timeout_reset: "GitHub 연결 시간이 초과되거나 끊겼습니다. 인터넷을 확인하고 다시 시도하세요.",
+    err_rate_limit: "GitHub API 요청 한도에 도달했습니다. 잠시 후 다시 시도하거나 로컬 캐시 버전을 사용하세요.",
+    err_ssl_captive: "보안 연결이 차단되었습니다(SSL 또는 Wi-Fi 로그인 필요). 네트워크 상태를 확인하고 다시 시도하세요.",
+    err_network_error: "GitHub 릴리스에 연결할 수 없습니다. 네트워크를 확인하거나 로컬 캐시 버전을 사용하세요.",
+    dev_lbl: "신뢰할 수 있는 기기 및 USB", forget_all: "모두 삭제", forget_one: "삭제", approve: "승인",
+    req_pair_lbl: "PIN / 승인 필요", usb_tun_lbl: "USB 터널 (ADB)",
     no_devices: "등록된 기기 없음", hist_lbl: "전송 기록 (최근 20건)", no_history: "전송 기록 없음",
-    resend: "다시 보내기", pair_title: "기기 페어링 필요", pair_hint: "PC 대시보드에서 승인하거나 PC에 표시된 4자리 PIN을 입력하세요.", verify: "확인",
-    auto_url_lbl: "휴대폰 링크 자동 열기", pnotif_lbl: "휴대폰 알림 및 OTP", auto_otp_lbl: "OTP 자동 복사", no_pnotifs: "미러링된 알림 없음", copy_otp: "OTP 복사",
+    resend: "다시 보내기", pair_title: "기기 페어링 필요", pair_hint: "PC 대시보드에서 승인하거나 4자리 PIN을 입력하세요.", verify: "확인",
+    auto_url_lbl: "URL 자동 열기", pnotif_lbl: "휴대폰 알림 및 OTP", auto_otp_lbl: "OTP 자동 복사", no_pnotifs: "미러링된 알림 없음", copy_otp: "OTP 복사",
+    chip_pin_lbl: "대기 PIN", chip_otp_lbl: "OTP",
     reload: "새로고침", close: "닫기", download: "다운로드", open: "열기", remove: "삭제",
     no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
     clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
     preparing: "준비 중", done: "완료", failed_start: "시작 실패", interrupted: "중단됨 — 파일을 다시 선택하면 이어서 전송됩니다",
     help_title: "도움말 센터", help_tour_title: "인터랙티브 가이드 투어",
-    help_tour_sub: "언제든 스포트라이트 가이드를 다시 볼 수 있습니다.",
-    tour_full_btn: "전체 투어", tour_new_btn: "새 기능 안내",
+    help_tour_sub: "5단계 빠른 투어 또는 전체 투어를 언제든 다시 볼 수 있습니다.",
+    tour_quick_btn: "빠른 투어", tour_full_deep: "전체 투어", tour_new_btn: "새 기능",
     help_guide_hdr: "빠른 사용 가이드", help_faq_hdr: "문제 해결",
     tour_step_lbl: "단계", tour_skip: "투어 건너뛰기", tour_back: "이전", tour_next: "다음", tour_done: "완료",
     rel_major: "MAJOR", rel_small: "SMALL",
-    t_qr_t: "휴대폰 빠른 연결",
-    t_qr_d: "Android 앱에서 원탭 자동 검색으로 연결하거나 QR을 스캔해 같은 Wi-Fi 또는 USB로 연결하세요.",
-    t_dir_t: "폴더 및 자동 열기 앱",
-    t_dir_d: "수신 파일 저장 위치를 정하고 파일 탐색기, WinRAR 또는 사용자 지정 .exe로 자동 열기를 설정합니다.",
+    t_dev_t: "신뢰할 수 있는 기기 최상단 배치",
+    t_dev_d: "사이드바 상단에서 원클릭 승인이나 4자리 PIN으로 기기를 관리하고 USB ADB 터널을 자동 사용합니다.",
+    t_qr_t: "스마트 자동 접힘 QR",
+    t_qr_d: "등록된 기기가 없으면 펼쳐지고, 페어링 후 자동으로 접혀 화면을 깔끔하게 유지합니다.",
     t_push_t: "파일 전송 및 다중 선택",
-    t_push_d: "여기서 바로 공유하거나 Windows 탐색기에서 여러 파일을 선택한 뒤 Ctrl 두 번 누르기 / 드래그 중 우클릭으로 전송하세요.",
+    t_push_d: "여기서 바로 공유하거나 Windows 탐색기에서 여러 파일 선택 후 Ctrl 두 번 / 드래그 우클릭하세요.",
     t_up_t: "병렬 고속 업로드",
-    t_up_d: "파일을 선택하거나 끌어다 놓으면 병렬 청크 업로드와 이어 올리기로 빠르게 PC로 전송됩니다.",
-    t_clip_t: "양방향 클립보드 및 이미지",
-    t_clip_d: "텍스트, 링크, OTP, 스크린샷이 PC와 휴대폰 간 자동으로 실시간 동기화됩니다.",
-    t_dev_t: "신뢰할 수 있는 기기 및 USB 터널",
-    t_dev_d: "원클릭 승인 또는 4자리 PIN으로 기기를 등록하고 언제든 삭제하거나 USB ADB 터널을 자동 사용하세요.",
-    t_upd_t: "앱 내 버전 관리 및 롤백",
-    t_upd_d: "GitHub 릴리스를 확인해 업데이트, 현재 버전 유지, 오프라인 롤백 또는 LAN APK 푸시를 실행하세요.",
+    t_up_d: "파일을 선택하거나 끌어다 놓으면 병렬 청크 업로드와 이어 올리기로 빠르게 전송됩니다.",
+    t_browser_t: "컴팩트 파일 목록",
+    t_browser_d: "한 줄 테이블 형식으로 수신 파일을 빠르게 미리보기, 탐색기 열기 또는 다운로드합니다.",
+    t_clip_t: "양방향 클립보드 및 스크린샷",
+    t_clip_d: "텍스트, 링크, OTP, 스크린샷이 자동 동기화되며 여러 줄 텍스트는 한 줄 요약 + 툴팁으로 깔끔하게 표시됩니다.",
+    t_dir_t: "폴더 및 자동 열기 앱",
+    t_dir_d: "설정 후에는 한 줄 요약만 남기고 접어두며, 클릭해서 언제든 경로와 앱을 변경할 수 있습니다.",
+    t_upd_t: "안정적인 버전 관리 및 롤백",
+    t_upd_d: "ETag(304) 캐싱으로 한도를 절약하고 오프라인 원인을 쉽게 안내하며 원클릭 업데이트/롤백을 지원합니다.",
+    t_otp_t: "휴대폰 알림 및 OTP",
+    t_otp_d: "평소에는 접혀 있고, 상단 OTP 칩을 클릭하면 바로 펼쳐져 인증 코드를 복사할 수 있습니다.",
+    t_hist_t: "전송 기록 (최근 20건)",
+    t_hist_d: "기본 접힘 상태와 개수 배지로 화면을 깔끔하게 유지하며 필요할 때 펼쳐 다시 보낼 수 있습니다.",
     t_help_t: "도움말 센터 및 투어 다시 보기",
-    t_help_d: "언제든 우측 상단 ? 버튼을 눌러 사용법, 문제 해결 또는 가이드 투어를 다시 실행할 수 있습니다.",
-    t_new_multi_t: "탐색기 다중 파일 배치 전송",
-    t_new_multi_d: "탐색기에서 여러 파일을 선택한 뒤 Ctrl을 두 번 누르면 휴대폰의 하나의 Batch 폴더로 묶여 전송됩니다.",
-    t_new_upd_t: "메이저/소규모 업데이트 구분",
-    t_new_upd_d: "릴리스에 MAJOR/SMALL 배지가 표시됩니다. 소규모 업데이트는 방해 없이 조용히 적용됩니다.",
-    t_new_dev_t: "기기 신뢰 및 전체 삭제",
-    t_new_dev_d: "PIN/승인 페어링, 개별 삭제, 모두 삭제 및 USB ADB 자동 터널을 지원합니다.",
-    t_new_otp_t: "휴대폰 알림 및 OTP 자동 복사",
-    t_new_otp_d: "휴대폰 알림을 PC에서 확인하고 4-8자리 OTP 코드를 PC 클립보드에 자동 복사합니다.",
-    hg_1_t: "1. 탐색기 다중 파일 간편 전송",
-    hg_1_d: "Windows 탐색기나 바탕화면에서 여러 파일을 선택한 뒤 Ctrl 두 번 누르기(또는 드래그 중 우클릭/마우스 흔들기)로 즉시 전송하세요.",
-    hg_2_t: "2. 양방향 클립보드 및 스크린샷",
-    hg_2_d: "PC에서 복사하거나 스크린샷을 찍으면 휴대폰으로 자동 동기화됩니다. Android에서는 앱을 열지 않고 알림창 버튼, 빠른 설정 타일, 텍스트 선택 메뉴로 바로 보낼 수 있습니다.",
-    hg_3_t: "3. 수신 파일 자동 열기",
-    hg_3_d: "PC에서는 파일 탐색기, 기본 앱, WinRAR, 7-Zip 또는 원하는 .exe를 지정하고 Android에서는 ZArchiver 등 파일 관리자를 선택하세요.",
-    hg_4_t: "4. 앱 내 업데이트, 유지 및 롤백",
-    hg_4_d: "클릭 한 번으로 버전을 전환(최근 3개 EXE 로컬 캐시로 오프라인 롤백 가능)하고 LAN으로 APK를 바로 보낼 수 있습니다.",
-    hf_1_t: "휴대폰이 PC에 연결되지 않나요?",
-    hf_1_d: "같은 Wi-Fi/핫스팟인지 확인하고 Windows 방화벽 8080 포트를 허용하거나 상단 IP 탭을 전환하세요. USB + ADB 자동 터널도 사용할 수 있습니다.",
-    hf_2_t: "페어링 요청 / 기기 접근 초기화",
-    hf_2_d: "신뢰할 수 있는 기기에서 승인하거나 4자리 PIN을 입력하세요. 삭제/모두 삭제로 즉시 권한을 해제할 수 있습니다.",
-    hf_3_t: "업데이트 후 투어가 자동으로 안 뜨나요?",
-    hf_3_d: "소규모 업데이트(MINOR/PATCH)는 방해하지 않도록 자동 투어가 비활성화됩니다. 최초 설치나 메이저 업데이트 시 자동 실행되며 여기서 언제든 다시 볼 수 있습니다.",
+    t_help_d: "언제든 ? 버튼을 눌러 가이드, 빠른 투어, 전체 투어를 실행하세요. 방향키와 Esc를 지원합니다.",
+    hg_1_t: "1. 데스크톱 가로형 2열 워크벤치",
+    hg_1_d: "좌측 고정 사이드바에 연결/기기/폴더/업데이트를, 우측 작업 영역에 파일 전송과 클립보드를 배치했습니다.",
+    hg_2_t: "2. 탐색기 다중 파일 즉시 전송",
+    hg_2_d: "탐색기에서 여러 파일을 선택한 뒤 Ctrl 두 번(또는 드래그 중 우클릭/흔들기)으로 Batch 폴더 전송.",
+    hg_3_t: "3. 앱 열기 없이 클립보드 전송",
+    hg_3_d: "PC 복사/스크린샷은 자동 전송되며 Android는 알림 버튼, 빠른 설정 타일, 텍스트 선택 메뉴로 즉시 보냅니다.",
+    hg_4_t: "4. 오프라인 롤백 지원 업데이터",
+    hg_4_d: "ETag/304 캐싱과 최근 3개 EXE 로컬 캐시로 인터넷 없이도 1초 롤백이 가능합니다.",
+    hf_1_t: "업데이트 확인 시 오프라인/한도 초과?",
+    hf_1_d: "DNS, 시간 초과, SSL/공용 Wi-Fi 로그인, API 한도 오류를 읽기 쉬운 안내로 표시하며 캐시 롤백은 항상 동작합니다.",
+    hf_2_t: "QR 코드가 접혀 있나요?",
+    hf_2_d: "기기가 1대 이상 등록되면 자동으로 접히며, 모두 삭제하면 다시 자동으로 펼쳐집니다.",
+    hf_3_t: "업데이트 시 투어 동작",
+    hf_3_d: "최초 설치와 메이저 업데이트(v6.0.0)만 5-6단계 핵심 투어를 자동 실행하고 소규모 업데이트는 조용히 넘어갑니다.",
     hf_4_t: "투어 키보드 단축키",
-    hf_4_d: "좌/우 방향키로 단계를 이동하고 Esc로 즉시 닫고 진행 상태를 저장합니다.",
+    hf_4_d: "좌/우 방향키로 이동하고 Esc로 즉시 닫고 저장합니다.",
   },
   id: {
     connecting: "Menghubungkan", connected: "Terhubung", reconnecting: "Menyambung ulang",
-    connect_phone: "Sambungkan HP", copy: "Salin", copied: "Disalin",
-    qr_hint: "Hubungkan 1-klik lewat aplikasi Android atau scan QR sekali. Tab ini bisa ditutup saat memakai Tray + Ctrl+Drag.",
-    folders: "Lokasi Folder", recv_dir_lbl: "Masuk (HP → Laptop)", share_dir_lbl: "Dibagikan (Laptop → HP)", change: "Ubah",
-    send_to_phone: "Kirim ke HP", pick_pc_files: "Pilih file dari laptop",
+    connect_phone: "Sambungkan HP / QR", qr_show_sub: "Sambungkan HP lain · Tampilkan QR", copy: "Salin", copied: "Disalin",
+    qr_hint: "Ketuk nama PC di aplikasi Android (auto-discovery 1-tap) atau scan QR sekali.",
+    folders: "Folder & Buka Otomatis", recv_dir_lbl: "Masuk (HP → PC)", share_dir_lbl: "Dibagikan (PC → HP)", change: "Ubah",
+    send_to_phone: "Kirim ke HP", pick_pc_files: "Pilih file dari PC",
+    send_shortcut_hint: "Atau blok banyak file di Windows Explorer lalu tekan Ctrl 2x / klik kanan saat drag.",
     shelf_lbl: "Rak Antrean", send_all: "Kirim semua", zip_send: "Zip & Kirim", clear: "Kosongkan",
-    inbox_local: "Sedang Dibagikan ke HP", inbox_phone: "Dari Laptop",
-    browser_local: "File Masuk (HP → Laptop)", browser_phone: "Folder Laptop",
-    send_to_pc: "Kirim ke Laptop", pick_phone_files: "Pilih file untuk dikirim", upload_hint: "Upload paralel otomatis, bisa dilanjutkan jika terputus",
-    clip_lbl: "Clipboard & Catatan (Teks / Gambar)", clip_ph: "Tempel teks, tautan, OTP, atau paste gambar...",
-    clip_img_btn: "Gambar", send: "Kirim", push_pc_clip: "Kirim Clipboard / Screenshot PC",
-    auto_push_lbl: "Auto-sync Laptop → HP (Teks & Gambar)", auto_copy_lbl: "Auto-salin teks/gambar dari HP ke Laptop",
-    auto_open_lbl: "Otomatis buka file masuk", open_explorer: "File Explorer (Sorot file)",
-    open_default: "Aplikasi Default Windows", open_custom: "Aplikasi Pilihan (.exe)", pick_app_btn: "Pilih .exe", open_local: "Buka",
-    upd_lbl: "Versi & Pembaruan (PC / Android)", upd_check: "Cek Update", upd_update: "Update",
-    upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK ke HP", upd_installed: "Terpasang",
-    upd_cached: "Siap offline", upd_none: "Belum ada daftar rilis. Klik Cek Update.", upd_avail: "Update",
-    dev_lbl: "Perangkat Terpercaya & USB Tunnel", forget_all: "Lupakan Semua", forget_one: "Lupakan", approve: "Izinkan",
-    req_pair_lbl: "Wajib PIN / Izin untuk perangkat baru", usb_tun_lbl: "Auto USB Tunnel (ADB)",
+    inbox_local: "Dibagikan ke HP", inbox_phone: "Dari PC",
+    browser_local: "File Masuk (HP → PC)", browser_phone: "Folder Dibagikan PC",
+    send_to_pc: "Kirim ke PC", pick_phone_files: "Pilih file untuk dikirim", upload_hint: "Upload paralel otomatis, bisa dilanjutkan jika terputus",
+    clip_lbl: "Clipboard & Catatan (Teks / Gambar)", clip_ph: "Ketik/tempel teks, link, OTP, atau paste gambar...",
+    clip_img_btn: "Gambar", send: "Kirim", push_pc_clip: "Kirim Clipboard PC",
+    auto_push_lbl: "Auto-sync PC → HP", auto_copy_lbl: "Auto-salin dari HP",
+    auto_open_lbl: "Otomatis buka file masuk", open_explorer: "File Explorer",
+    open_default: "App Default", open_custom: "App Pilihan (.exe)", pick_app_btn: "Pilih .exe", open_local: "Buka",
+    upd_lbl: "Versi & Pembaruan", upd_check: "Cek", upd_update: "Update", retry: "Coba lagi",
+    upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK", upd_installed: "Terpasang",
+    upd_cached: "Siap offline", upd_none: "Belum ada daftar rilis. Klik Cek.", upd_avail: "Update", upd_offline: "Offline",
+    err_offline_dns: "Offline atau DNS bermasalah — GitHub tidak dapat dijangkau saat ini. Versi cache lokal tetap tersedia untuk rollback offline.",
+    err_timeout_reset: "Koneksi ke GitHub timeout atau terputus. Cek internet lalu klik Coba lagi.",
+    err_rate_limit: "Batas kuota GitHub API tercapai. Tunggu beberapa menit sebelum cek ulang, atau pakai versi cache lokal di bawah.",
+    err_ssl_captive: "Koneksi aman terblokir (SSL / portal login Wi-Fi). Pastikan login Wi-Fi selesai lalu coba lagi.",
+    err_network_error: "Tidak bisa menjangkau GitHub Releases saat ini. Cek koneksi atau pakai versi cache lokal di bawah.",
+    dev_lbl: "Perangkat Terpercaya & USB", forget_all: "Lupakan Semua", forget_one: "Lupakan", approve: "Izinkan",
+    req_pair_lbl: "Wajib PIN / Izin", usb_tun_lbl: "USB Tunnel (ADB)",
     no_devices: "Belum ada perangkat terpercaya", hist_lbl: "Riwayat Transfer (20 Terakhir)", no_history: "Belum ada riwayat transfer",
     resend: "Kirim ulang", pair_title: "Perlu Pairing Perangkat", pair_hint: "Klik Izinkan di Dashboard PC atau masukkan PIN 4 digit yang muncul di PC.", verify: "Verifikasi",
-    auto_url_lbl: "Otomatis buka link dari HP", pnotif_lbl: "Notifikasi HP & Kode OTP", auto_otp_lbl: "Auto-salin OTP", no_pnotifs: "Belum ada notifikasi dari HP", copy_otp: "Salin OTP",
+    auto_url_lbl: "Auto-buka URL", pnotif_lbl: "Notifikasi HP & Kode OTP", auto_otp_lbl: "Auto-salin OTP", no_pnotifs: "Belum ada notifikasi dari HP", copy_otp: "Salin OTP",
+    chip_pin_lbl: "PIN Menunggu", chip_otp_lbl: "OTP",
     reload: "Muat ulang", close: "Tutup", download: "Unduh", open: "Buka", remove: "Hapus",
-    no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
+    no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "PC",
     clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
     preparing: "Menyiapkan", done: "Selesai", failed_start: "Gagal memulai", interrupted: "Terputus — pilih ulang file untuk melanjutkan",
     help_title: "Pusat Bantuan", help_tour_title: "Panduan Interaktif",
-    help_tour_sub: "Putar ulang tur panduan fitur kapan saja.",
-    tour_full_btn: "Tur Lengkap", tour_new_btn: "Fitur Baru",
+    help_tour_sub: "Putar ulang tur ringkas 5 langkah atau tur lengkap kapan saja.",
+    tour_quick_btn: "Tur Ringkas", tour_full_deep: "Tur Lengkap", tour_new_btn: "Fitur Baru",
     help_guide_hdr: "Cara Menggunakan", help_faq_hdr: "Bantuan & Solusi",
     tour_step_lbl: "Langkah", tour_skip: "Lewati tur", tour_back: "Kembali", tour_next: "Lanjut", tour_done: "Selesai",
     rel_major: "MAJOR", rel_small: "SMALL",
-    t_qr_t: "Sambungkan HP Sekejap",
-    t_qr_d: "Buka aplikasi Android untuk koneksi otomatis 1-tap, atau scan QR ini sekali lewat Wi-Fi maupun kabel USB.",
-    t_dir_t: "Folder & Aplikasi Buka Otomatis",
-    t_dir_d: "Atur lokasi file masuk dari HP dan pilih aplikasi pembukanya: File Explorer, WinRAR, atau .exe pilihanmu.",
+    t_dev_t: "Perangkat Terpercaya di Paling Atas",
+    t_dev_d: "Izinkan HP baru dengan 1 klik atau PIN 4 digit langsung di puncak sidebar kiri, lupakan kapan saja, atau colok USB untuk ADB tunnel otomatis.",
+    t_qr_t: "QR Koneksi Cerdas",
+    t_qr_d: "Otomatis terbuka saat belum ada HP terpercaya, melipat rapi setelah paired, dan terbuka kembali otomatis jika kamu klik Lupakan Semua.",
     t_push_t: "Kirim File & Blok Banyak File",
-    t_push_d: "Klik di sini untuk kirim cepat, atau blok beberapa file di Windows Explorer lalu tekan Ctrl 2x / klik kanan saat drag.",
+    t_push_d: "Klik di sini untuk kirim cepat, atau blok banyak file di Windows Explorer lalu tekan Ctrl 2x / klik kanan saat drag.",
     t_up_t: "Upload Paralel Cepat",
     t_up_d: "Pilih atau seret file ke sini untuk kirim langsung ke PC dengan pemecahan paralel dan resume otomatis.",
+    t_browser_t: "Daftar File Masuk Ringkas",
+    t_browser_d: "Tampilan 1 baris rapat memudahkan pratinjau, buka langsung di Explorer/WinRAR, atau unduh tanpa scroll panjang.",
     t_clip_t: "Clipboard 2 Arah & Screenshot",
-    t_clip_d: "Teks, tautan, kode OTP, dan gambar/screenshot tersinkron otomatis antara PC dan HP.",
-    t_dev_t: "Perangkat Terpercaya & USB Tunnel",
-    t_dev_d: "Izinkan HP baru dengan 1 klik atau PIN 4 digit, lupakan perangkat kapan saja, atau colok USB untuk tunnel ADB otomatis.",
-    t_upd_t: "Update, Stay & Rollback di Aplikasi",
-    t_upd_d: "Cek rilis GitHub langsung dari sini untuk Update, tetap di versi lama, Rollback offline, atau kirim APK ke HP lewat LAN.",
+    t_clip_d: "Teks, tautan, OTP, dan gambar tersinkron otomatis. Teks banyak baris dipadatkan jadi 1 baris rapi (arahkan kursor untuk teks penuh).",
+    t_dir_t: "Folder & Aplikasi Buka Otomatis",
+    t_dir_d: "Melipat rapi setelah diatur sambil tetap menampilkan ringkasan 1 baris path & app aktif di header.",
+    t_upd_t: "Versi & Rollback Tahan Offline",
+    t_upd_d: "Pakai cache ETag (304) agar hemat kuota GitHub, pesan offline/rate-limit manusiawi, serta Update, Tetap, dan Rollback offline 1 klik.",
+    t_otp_t: "Notifikasi HP & Auto-OTP",
+    t_otp_d: "Melipat rapi agar layar bersih — klik chip OTP di topbar untuk langsung loncat ke sini dan menyalin kode verifikasi.",
+    t_hist_t: "Riwayat Transfer (20 Terakhir)",
+    t_hist_d: "Tertutup default dengan badge jumlah agar tidak memusingkan. Buka kapan saja untuk kirim ulang atau buka file lama.",
     t_help_t: "Pusat Bantuan & Ulangi Tur",
-    t_help_d: "Masih bingung? Klik tombol ? kapan saja untuk melihat cara pakai, solusi kendala, atau memutar ulang panduan ini.",
-    t_new_multi_t: "Kirim Batch Multi-File Explorer",
-    t_new_multi_d: "Blok banyak file di Explorer lalu tekan Ctrl 2x untuk mengirim semuanya sekaligus ke satu folder Batch di HP.",
-    t_new_upd_t: "Deteksi Update Major vs Small",
-    t_new_upd_d: "Setiap rilis ditandai MAJOR atau SMALL. Update besar menyorot fitur baru; update kecil langsung jalan tanpa mengganggu.",
-    t_new_dev_t: "Kontrol Akses Perangkat",
-    t_new_dev_d: "Kelola HP terpercaya dengan PIN/Izin, Lupakan satu per satu atau Lupakan Semua, plus tunnel USB ADB otomatis.",
-    t_new_otp_t: "Notifikasi HP & Auto-Salin OTP",
-    t_new_otp_d: "Pantau notifikasi penting dari HP dan salin kode OTP 4-8 digit otomatis ke clipboard PC.",
-    hg_1_t: "1. Kirim Banyak File dari File Explorer",
-    hg_1_d: "Blok satu atau banyak file di File Explorer / Desktop, lalu tekan Ctrl 2x (atau klik kanan saat drag / goyangkan mouse) untuk memunculkan Drop Ring dan langsung kirim ke HP.",
-    hg_2_t: "2. Clipboard 2 Arah Tanpa Buka Aplikasi",
-    hg_2_d: "Salin teks atau screenshot di PC langsung masuk ke HP. Dari HP, gunakan tombol 'Kirim Clipboard' di notifikasi permanen, Quick Tile, atau menu blok teks 'Send to PC' tanpa perlu buka aplikasi.",
-    hg_3_t: "3. Buka File Masuk Otomatis",
-    hg_3_d: "Pilih File Explorer (menyorot file), Aplikasi Default Windows, WinRAR, 7-Zip, atau .exe lainnya di PC. Di HP, pilih ZArchiver atau File Manager favoritmu.",
-    hg_4_t: "4. Update, Tetap & Rollback Langsung",
-    hg_4_d: "Buka bagian Versi & Pembaruan untuk ganti versi 1 klik (3 versi EXE tersimpan di cache untuk rollback offline) atau kirim APK langsung ke HP lewat LAN.",
-    hf_1_t: "HP tidak bisa terhubung ke PC?",
-    hf_1_d: "Pastikan HP dan PC di Wi-Fi/hotspot yang sama, izinkan port 8080 di Windows Firewall, atau ganti pilihan tab IP bila ada VPN. Bisa juga colok kabel USB dengan ADB aktif.",
-    hf_2_t: "Diminta PIN / ingin hapus akses HP?",
-    hf_2_d: "Klik Izinkan di daftar Perangkat Terpercaya atau masukkan PIN 4 digit. Gunakan tombol Lupakan / Lupakan Semua untuk mencabut izin seketika.",
-    hf_3_t: "Kenapa tur tidak muncul setelah update kecil?",
-    hf_3_d: "Update kecil (MINOR/PATCH) sengaja tidak memunculkan tur otomatis agar tidak mengganggu. Hanya instalasi pertama dan Major Update yang otomatis; kamu tetap bisa memutar ulang di sini kapan saja.",
-    hf_4_t: "Kontrol keyboard saat panduan aktif",
-    hf_4_d: "Gunakan panah kiri/kanan untuk berpindah langkah, atau tekan Esc untuk keluar dan langsung menyimpan status agar tidak berulang.",
+    t_help_d: "Klik ? kapan saja untuk panduan, Tur Ringkas, atau Tur Lengkap. Gunakan panah kiri/kanan & Esc saat tur aktif.",
+    hg_1_t: "1. Workbench Desktop Landscape 2-Kolom",
+    hg_1_d: "Sidebar kiri sticky menampung Kontrol & Koneksi (Trusted Devices, QR, Folder, Updates); workspace kanan fokus pada transfer aktif & clipboard. Klik header > mana saja untuk buka/tutup.",
+    hg_2_t: "2. Kirim Banyak File dari File Explorer",
+    hg_2_d: "Blok satu atau banyak file di File Explorer / Desktop lalu tekan Ctrl 2x (atau klik kanan saat drag / goyangkan mouse) untuk mengirim sekaligus ke satu folder Batch.",
+    hg_3_t: "3. Clipboard 2 Arah Tanpa Buka App Android",
+    hg_3_d: "Salin teks/screenshot di PC langsung masuk ke HP. Di Android, ketuk 'Send Clipboard' di notifikasi permanen, Quick Tile, atau menu blok teks 'Send to PC'.",
+    hg_4_t: "4. Update & Rollback Aman Saat Offline",
+    hg_4_d: "Cek rilis memakai ETag/304 agar hemat kuota. 3 versi EXE lokal tetap tersimpan di cache untuk rollback 1 detik meski tanpa internet.",
+    hf_1_t: "Muncul status Offline / DNS / Rate-limit?",
+    hf_1_d: "WirelessUP menerjemahkan kendala offline, timeout, SSL/login Wi-Fi, dan rate-limit ke bahasa yang jelas tanpa raw error, sementara rollback cache tetap bisa dipakai.",
+    hf_2_t: "Ke mana kotak QR Code?",
+    hf_2_d: "Begitu ada minimal 1 HP terpercaya, QR otomatis melipat agar sidebar lega. Klik 'Sambungkan HP / QR' untuk membukanya, atau otomatis terbuka lagi saat Lupakan Semua.",
+    hf_3_t: "Kapan tur panduan muncul otomatis?",
+    hf_3_d: "Hanya saat instalasi pertama dan Major Update (seperti v6.0.0) dengan 5–6 langkah ringkas. Update kecil (MINOR/PATCH) diabaikan total agar tidak mengganggu.",
+    hf_4_t: "Kontrol keyboard saat tur",
+    hf_4_d: "Gunakan panah kiri/kanan untuk berpindah langkah, atau tekan Esc untuk keluar dan langsung menyimpan status.",
   },
 };
 
@@ -969,6 +1327,52 @@ let cachedPNotifs = [];
 let DEVICE_TOKEN = localStorage.getItem("wup_dev_tok") || "";
 let activePairReqId = "";
 let pairPollTimer = null;
+let qrUserToggled = false;
+
+const ACC_DEFAULTS = {
+  "devices-card": true,
+  "laptop-qr-card": true,
+  "laptop-dir-card": false,
+  "updates-card": false,
+  "shelf-card": true,
+  "inbox-card": true,
+  "browser-card": true,
+  "clipboard-card": true,
+  "pnotif-card": false,
+  "history-card": false,
+};
+
+function setAccordionOpen(id, open, save) {
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains("acc")) return;
+  el.classList.toggle("collapsed", !open);
+  if (save !== false) {
+    try { localStorage.setItem("wup_acc_" + id, open ? "1" : "0"); } catch (_) {}
+  }
+}
+
+function toggleAccordion(id, isQrManual) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const willOpen = el.classList.contains("collapsed");
+  if (isQrManual) qrUserToggled = true;
+  setAccordionOpen(id, willOpen, true);
+}
+
+function restoreAccordionStates() {
+  for (const [id, defOpen] of Object.entries(ACC_DEFAULTS)) {
+    if (id === "laptop-qr-card") continue; // smart auto-collapse controlled by trusted count
+    let saved = null;
+    try { saved = localStorage.getItem("wup_acc_" + id); } catch (_) {}
+    setAccordionOpen(id, saved === null ? defOpen : saved === "1", false);
+  }
+}
+
+function jumpToSection(accId) {
+  setAccordionOpen(accId, true, false);
+  const el = document.getElementById(accId);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+}
 
 function authHeaders(extra) {
   const h = Object.assign({}, extra || {});
@@ -983,6 +1387,19 @@ function withDt(url) {
 
 function tr() { return I18N[lang] || I18N.en; }
 
+function updateConnSummary() {
+  const d = tr();
+  const base = sseConnected ? d.connected : d.connecting;
+  const parts = [base];
+  if (IS_LOCAL) {
+    const devCnt = cachedDevices && cachedDevices.devices ? cachedDevices.devices.length : 0;
+    const usbCnt = serverInfo && serverInfo.usb_serials ? serverInfo.usb_serials.length : 0;
+    if (usbCnt > 0) parts.push("USB");
+    if (devCnt > 0) parts.push(String(devCnt));
+  }
+  document.getElementById("conn-text").textContent = parts.join(" · ");
+}
+
 function applyLanguage() {
   const d = tr();
   document.documentElement.lang = lang;
@@ -996,7 +1413,7 @@ function applyLanguage() {
   });
   document.getElementById("inbox-title").textContent = IS_LOCAL ? d.inbox_local : d.inbox_phone;
   document.getElementById("browser-title").textContent = IS_LOCAL ? d.browser_local : d.browser_phone;
-  document.getElementById("conn-text").textContent = sseConnected ? d.connected : d.connecting;
+  updateConnSummary();
   renderInbox(cachedInbox, false);
   renderClipboard(cachedClips);
   renderShelf(cachedShelf);
@@ -1051,21 +1468,28 @@ function previewKind(name) {
   if (ext === "pdf") return "pdf";
   return "";
 }
-function showEl(id, on) { document.getElementById(id).classList.toggle("hidden", !on); }
+function showEl(id, on) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle("hidden", !on);
+}
+function oneLinePreview(text) {
+  return String(text || "").replace(/\s+/g, " ").trim();
+}
 
 async function initApp() {
+  const shell = document.getElementById("app-shell");
   if (IS_LOCAL) {
-    showEl("laptop-qr-card", true);
-    showEl("laptop-dir-card", true);
+    shell.classList.remove("phone-mode");
+    showEl("desktop-sidebar", true);
     showEl("laptop-push-card", true);
     showEl("clear-inbox-btn", true);
     showEl("clear-clip-btn", true);
     showEl("laptop-clip-tools", true);
-    showEl("updates-card", true);
-    showEl("devices-card", true);
     showEl("history-card", true);
     showEl("pnotif-card", true);
+    restoreAccordionStates();
   } else {
+    shell.classList.add("phone-mode");
     showEl("phone-upload-card", true);
   }
   applyLanguage();
@@ -1123,18 +1547,43 @@ async function uploadClipImageBlob(blob, name) {
   });
 }
 
+function updateDirHeaderSummary() {
+  const sumEl = document.getElementById("dir-hdr-summary");
+  if (!sumEl || !serverInfo) return;
+  const d = tr();
+  const recv = serverInfo.receive_dir || "";
+  const recvLeaf = recv.split(/[\\/]/).filter(Boolean).pop() || recv || "-";
+  const mode = serverInfo.open_app_mode || "explorer";
+  const customPath = serverInfo.open_app_path || "";
+  let appLbl = d.open_explorer;
+  if (mode === "default_app") appLbl = d.open_default;
+  else if (mode === "custom" && customPath) appLbl = customPath.split(/[\\/]/).pop() || d.open_custom;
+  sumEl.textContent = `${recvLeaf} · ${appLbl}`;
+  sumEl.title = `${recv}  |  ${appLbl}`;
+}
+
 async function refreshInfo() {
   try {
     const res = await fetch("/api/info");
     serverInfo = await res.json();
+    if (serverInfo.version) {
+      const vTag = "v" + serverInfo.version;
+      document.getElementById("top-ver").textContent = vTag;
+      document.getElementById("help-ver-badge").textContent = vTag;
+      document.getElementById("upd-cur-lbl").textContent = vTag;
+    }
     if (serverInfo.chunk_size) CHUNK_SIZE = serverInfo.chunk_size;
     if (serverInfo.lang && I18N[serverInfo.lang] && !localStorage.getItem("wup_lang")) {
       lang = serverInfo.lang;
       applyLanguage();
     }
     if (IS_LOCAL) {
-      document.getElementById("receive-dir-val").textContent = serverInfo.receive_dir || "-";
-      document.getElementById("share-dir-val").textContent = serverInfo.share_dir || "-";
+      const rVal = document.getElementById("receive-dir-val");
+      const sVal = document.getElementById("share-dir-val");
+      rVal.textContent = serverInfo.receive_dir || "-";
+      rVal.title = serverInfo.receive_dir || "";
+      sVal.textContent = serverInfo.share_dir || "-";
+      sVal.title = serverInfo.share_dir || "";
       document.getElementById("auto-copy-chk").checked = Boolean(serverInfo.auto_copy_clipboard);
       document.getElementById("auto-push-chk").checked = Boolean(serverInfo.auto_push_clipboard);
       document.getElementById("auto-url-chk").checked = Boolean(serverInfo.auto_open_url);
@@ -1145,11 +1594,12 @@ async function refreshInfo() {
       const usbB = document.getElementById("usb-badge");
       if (usbB) {
         const cnt = (serverInfo.usb_serials || []).length;
-        usbB.textContent = cnt > 0 ? `USB (${cnt})` : "USB";
+        usbB.textContent = cnt > 0 ? `USB ${cnt}` : "USB";
         usbB.classList.toggle("hidden", cnt === 0);
       }
       renderOpenAppControls();
       renderQr(activeUrl && serverInfo.urls.includes(activeUrl) ? activeUrl : serverInfo.urls[0]);
+      updateConnSummary();
     }
   } catch (_) {}
 }
@@ -1183,19 +1633,17 @@ function renderOpenAppControls() {
   sel.innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
   sel.value = matchedPreset || (mode === "custom" && customPath ? "custom" : mode);
 
-  if (mode === "explorer") valEl.textContent = d.open_explorer;
-  else if (mode === "default_app") valEl.textContent = d.open_default;
-  else valEl.textContent = customPath || d.open_explorer;
+  const display = mode === "explorer" ? d.open_explorer : mode === "default_app" ? d.open_default : (customPath || d.open_explorer);
+  valEl.textContent = display;
+  valEl.title = display;
+  updateDirHeaderSummary();
 }
 
 async function onOpenModeChange(val) {
   if (!IS_LOCAL) return;
-  let body;
-  if (val.startsWith("preset:")) {
-    body = { open_app_mode: "custom", open_app_path: val.slice(7) };
-  } else {
-    body = { open_app_mode: val };
-  }
+  const body = val.startsWith("preset:")
+    ? { open_app_mode: "custom", open_app_path: val.slice(7) }
+    : { open_app_mode: val };
   await fetch("/api/settings", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
@@ -1228,6 +1676,16 @@ async function openLocalFile(relPath) {
   });
 }
 
+function localizedUpdaterError(code, fallback) {
+  const d = tr();
+  if (code === "offline_dns") return d.err_offline_dns;
+  if (code === "timeout_reset") return d.err_timeout_reset;
+  if (code === "rate_limit") return d.err_rate_limit;
+  if (code === "ssl_captive") return d.err_ssl_captive;
+  if (code === "network_error") return d.err_network_error;
+  return fallback || "";
+}
+
 async function loadUpdates() {
   try { renderUpdates(await (await fetch("/api/updates")).json()); } catch (_) {}
 }
@@ -1235,6 +1693,7 @@ async function loadUpdates() {
 async function checkUpdates(btn) {
   const old = btn.textContent;
   btn.disabled = true;
+  setAccordionOpen("updates-card", true, false);
   try {
     const res = await fetch("/api/updates/check", { method: "POST", headers: { "X-Local-Token": LOCAL_TOKEN } });
     if (res.ok) renderUpdates(await res.json());
@@ -1245,16 +1704,38 @@ function renderUpdates(st) {
   if (!IS_LOCAL || !st) return;
   cachedUpdates = st;
   const d = tr();
-  const badge = document.getElementById("upd-badge");
+  const chipUpd = document.getElementById("chip-upd");
+  const curBadge = document.getElementById("upd-cur-lbl");
+  const errBox = document.getElementById("upd-err-box");
+  const errMsg = document.getElementById("upd-err-msg");
+
+  const hasErr = Boolean(st.last_error_code || st.last_error);
+  const isSilentErr = hasErr && Boolean(st.last_check_silent);
+
   if (st.update_available && st.latest_tag) {
-    badge.textContent = `${d.upd_avail} ${st.latest_tag}`;
-    badge.classList.remove("hidden");
+    chipUpd.textContent = `${d.upd_avail} ${st.latest_tag}`;
+    chipUpd.className = "alert-chip";
+    curBadge.textContent = st.latest_tag;
+    curBadge.className = "cnt-badge ok";
+  } else if (hasErr) {
+    chipUpd.textContent = d.upd_offline;
+    chipUpd.className = "alert-chip muted-chip";
+    curBadge.textContent = d.upd_offline;
+    curBadge.className = "cnt-badge warn";
   } else {
-    badge.classList.add("hidden");
+    chipUpd.className = "alert-chip hidden";
+    curBadge.textContent = st.current_tag || ("v" + (st.current_version || ""));
+    curBadge.className = "cnt-badge";
   }
-  document.getElementById("upd-cur-lbl").textContent = st.current_tag || ("v" + (st.current_version || ""));
-  const msgEl = document.getElementById("upd-msg");
-  msgEl.textContent = st.last_error ? st.last_error : "";
+
+  // Silent startup offline -> calm badge only; manual check -> clear localized diagnosis + Retry
+  if (hasErr && !isSilentErr) {
+    errMsg.textContent = localizedUpdaterError(st.last_error_code, st.last_error);
+    errBox.classList.remove("hidden");
+  } else {
+    errBox.classList.add("hidden");
+  }
+
   const list = document.getElementById("upd-list");
   const rels = st.releases || [];
   if (!rels.length) {
@@ -1270,7 +1751,7 @@ function renderUpdates(st) {
     if (r.exe && r.exe.size) subParts.push(fmtSize(r.exe.size));
     const acts = [];
     if (isCur) {
-      acts.push(`<span class="badge" style="color:var(--ok)">${esc(d.upd_installed)}</span>`);
+      acts.push(`<span class="badge badge-major">${esc(d.upd_installed)}</span>`);
     } else if (r.exe || r.cached_exe) {
       const btnCls = isNewer ? "btn btn-sm btn-primary" : "btn btn-sm";
       const lbl = isNewer ? d.upd_update : d.upd_rollback;
@@ -1285,10 +1766,9 @@ function renderUpdates(st) {
     const isMajor = (r.release_type || "").toLowerCase() === "major";
     const typeBadge = `<span class="badge ${isMajor ? "badge-major" : "badge-small"}">${esc(isMajor ? d.rel_major : d.rel_small)}</span>`;
     return `<li class="row">
-      <span class="badge">${esc(r.tag)}</span>
-      <div class="row-info">
-        <div class="row-name" style="display:flex;align-items:center;gap:6px">${esc(r.tag)} ${typeBadge}</div>
-        <div class="row-sub">${esc(subParts.join(" · "))}</div>
+      <div class="row-info stacked">
+        <div class="row-name" style="display:flex;align-items:center;gap:5px">${esc(r.tag)} ${typeBadge}</div>
+        <div class="row-sub" title="${esc(subParts.join(" · "))}">${esc(subParts.join(" · "))}</div>
       </div>
       <div class="row-acts">${acts.join("")}</div>
     </li>`;
@@ -1344,25 +1824,62 @@ function renderDevices(data) {
   if (!IS_LOCAL || !data) return;
   cachedDevices = data;
   const d = tr();
-  const pendEl = document.getElementById("pending-dev-list");
   const pend = data.pending || [];
-  pendEl.innerHTML = pend.map(p => `<li class="row" style="border-color:#14532d">
-    <span class="badge" style="color:var(--ok)">PIN ${esc(p.pin)}</span>
-    <div class="row-info"><div class="row-name">${esc(p.name)}</div><div class="row-sub">${esc(p.ip)}</div></div>
+  const devs = data.devices || [];
+
+  const devCnt = document.getElementById("dev-cnt");
+  devCnt.textContent = String(devs.length);
+  devCnt.className = devs.length > 0 ? "cnt-badge ok" : "cnt-badge";
+
+  // Topbar Pending PIN alert chip
+  const pinChip = document.getElementById("chip-pin");
+  if (pend.length > 0) {
+    pinChip.textContent = `${d.chip_pin_lbl} ${pend[0].pin}`;
+    pinChip.classList.remove("hidden");
+  } else {
+    pinChip.classList.add("hidden");
+  }
+
+  // Smart QR auto-collapse / auto-re-expand (QC #2):
+  // 0 trusted devices -> ALWAYS auto-expand QR; >=1 trusted -> auto-collapse unless user manually toggled
+  if (devs.length === 0) {
+    qrUserToggled = false;
+    setAccordionOpen("laptop-qr-card", true, false);
+  } else if (!qrUserToggled) {
+    setAccordionOpen("laptop-qr-card", false, false);
+  }
+  const qrSum = document.getElementById("qr-hdr-summary");
+  if (qrSum) {
+    qrSum.textContent = devs.length > 0 ? d.qr_show_sub : (activeUrl || "-");
+    qrSum.title = activeUrl || d.qr_show_sub;
+  }
+
+  const pendWrap = document.getElementById("pending-dev-wrap");
+  const pendEl = document.getElementById("pending-dev-list");
+  pendWrap.classList.toggle("hidden", pend.length === 0);
+  pendEl.innerHTML = pend.map(p => `<li class="row pending-row">
+    <span class="badge badge-major">PIN ${esc(p.pin)}</span>
+    <div class="row-info stacked">
+      <div class="row-name" title="${esc(p.name)}">${esc(p.name)}</div>
+      <div class="row-sub">${esc(p.ip)}</div>
+    </div>
     <div class="row-acts"><button class="btn btn-sm btn-primary" data-id="${esc(p.request_id)}" onclick="approveDevice(this.dataset.id)">${esc(d.approve)}</button></div>
   </li>`).join("");
 
   const listEl = document.getElementById("trusted-dev-list");
-  const devs = data.devices || [];
   if (!devs.length) {
     listEl.innerHTML = `<li class="empty">${esc(d.no_devices)}</li>`;
-    return;
+  } else {
+    listEl.innerHTML = devs.map(dev => `<li class="row">
+      <span class="badge">DEV</span>
+      <div class="row-info stacked">
+        <div class="row-name" title="${esc(dev.name)}">${esc(dev.name)}</div>
+        <div class="row-sub">${esc(dev.ip || "-")}</div>
+      </div>
+      <div class="row-acts"><button class="btn btn-sm btn-danger" data-id="${esc(dev.id)}" onclick="forgetDevice(this.dataset.id)">${esc(d.forget_one)}</button></div>
+    </li>`).join("");
   }
-  listEl.innerHTML = devs.map(dev => `<li class="row">
-    <span class="badge">DEV</span>
-    <div class="row-info"><div class="row-name">${esc(dev.name)}</div><div class="row-sub">${esc(dev.ip || "-")}</div></div>
-    <div class="row-acts"><button class="btn btn-sm btn-danger" data-id="${esc(dev.id)}" onclick="forgetDevice(this.dataset.id)">${esc(d.forget_one)}</button></div>
-  </li>`).join("");
+  updateConnSummary();
 }
 
 async function approveDevice(reqId) {
@@ -1437,6 +1954,7 @@ function renderHistory(items) {
   if (!IS_LOCAL) return;
   cachedHistory = items || [];
   const d = tr();
+  document.getElementById("hist-cnt").textContent = String(cachedHistory.length);
   const el = document.getElementById("history-list");
   if (!el) return;
   if (!cachedHistory.length) {
@@ -1451,7 +1969,10 @@ function renderHistory(items) {
       ? `<button class="btn btn-sm" data-id="${esc(it.id)}" onclick="resendHistory(this.dataset.id)">${esc(d.resend)}</button>` : "";
     return `<li class="row">
       <span class="badge">${dir}</span>
-      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
+      <div class="row-info">
+        <div class="row-name" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="row-sub">${fmtSize(it.size)}</div>
+      </div>
       <div class="row-acts">${openBtn}${resendBtn}<button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="deleteHistoryItem(this.dataset.id)">${esc(d.remove)}</button></div>
     </li>`;
   }).join("");
@@ -1481,6 +2002,19 @@ function renderPhoneNotifs(items) {
   if (!IS_LOCAL) return;
   cachedPNotifs = items || [];
   const d = tr();
+  const cntEl = document.getElementById("pnotif-cnt");
+  const latestOtp = cachedPNotifs.find(n => n.otp);
+  cntEl.textContent = latestOtp ? `OTP ${latestOtp.otp}` : String(cachedPNotifs.length);
+  cntEl.className = latestOtp ? "cnt-badge ok" : "cnt-badge";
+
+  const otpChip = document.getElementById("chip-otp");
+  if (latestOtp) {
+    otpChip.textContent = `${d.chip_otp_lbl} ${latestOtp.otp}`;
+    otpChip.classList.remove("hidden");
+  } else {
+    otpChip.classList.add("hidden");
+  }
+
   const el = document.getElementById("pnotif-list");
   if (!el) return;
   if (!cachedPNotifs.length) {
@@ -1491,11 +2025,11 @@ function renderPhoneNotifs(items) {
     const otpBtn = n.otp
       ? `<button class="btn btn-sm btn-primary" data-text="${esc(n.otp)}" onclick="copyText(this.dataset.text, this)">${esc(d.copy_otp)} ${esc(n.otp)}</button>`
       : "";
+    const summary = oneLinePreview((n.title ? n.title + " — " : "") + (n.body || ""));
     return `<li class="row">
       <span class="badge">${esc((n.app || "APP").slice(0, 6).toUpperCase())}</span>
       <div class="row-info">
-        <div class="row-name">${esc(n.title || n.app)}</div>
-        <div class="clip-text" style="font-size:12px;color:var(--muted)">${esc(n.body)}</div>
+        <div class="row-name" title="${esc(summary)}">${esc(summary)}</div>
       </div>
       <div class="row-acts">${otpBtn}</div>
     </li>`;
@@ -1510,8 +2044,15 @@ async function clearPhoneNotifs() {
 function renderQr(url) {
   if (!serverInfo) return;
   activeUrl = url || "";
-  document.getElementById("active-url").textContent = activeUrl;
+  const urlEl = document.getElementById("active-url");
+  urlEl.textContent = activeUrl;
+  urlEl.title = activeUrl;
   document.getElementById("qr-box").innerHTML = (serverInfo.qr_svgs && serverInfo.qr_svgs[activeUrl]) || "";
+  const qrSum = document.getElementById("qr-hdr-summary");
+  if (qrSum && (!cachedDevices || !(cachedDevices.devices || []).length)) {
+    qrSum.textContent = activeUrl || "-";
+    qrSum.title = activeUrl || "";
+  }
   const tabs = document.getElementById("ip-tabs");
   if (serverInfo.urls.length > 1) {
     tabs.innerHTML = serverInfo.urls.map(u =>
@@ -1551,12 +2092,11 @@ function closePreview() { document.getElementById("preview-body").innerHTML = ""
 
 function connectSSE() {
   const pill = document.getElementById("conn-pill");
-  const label = document.getElementById("conn-text");
   const es = new EventSource(withDt("/api/events"));
   es.addEventListener("ready", () => {
     sseConnected = true;
     pill.classList.add("live");
-    label.textContent = tr().connected;
+    updateConnSummary();
   });
   es.addEventListener("inbox", (e) => { try { renderInbox(JSON.parse(e.data).items || [], true); } catch (_) {} });
   es.addEventListener("clipboard", (e) => { try { renderClipboard(JSON.parse(e.data).items || []); } catch (_) {} });
@@ -1570,7 +2110,7 @@ function connectSSE() {
   es.onerror = () => {
     sseConnected = false;
     pill.classList.remove("live");
-    label.textContent = tr().reconnecting;
+    document.getElementById("conn-text").textContent = tr().reconnecting;
   };
 }
 
@@ -1586,8 +2126,7 @@ async function pickDir(target, btn) {
     const data = await res.json();
     if (!res.ok) alert(data.error || "Failed");
     else if (data.changed) {
-      document.getElementById("receive-dir-val").textContent = data.receive_dir;
-      document.getElementById("share-dir-val").textContent = data.share_dir;
+      await refreshInfo();
       loadDir("");
     }
   } finally {
@@ -1603,6 +2142,7 @@ async function loadInbox(notifyNew) {
 function renderInbox(items, notifyNew) {
   cachedInbox = items;
   const d = tr();
+  document.getElementById("inbox-cnt").textContent = String(items.length);
   const list = document.getElementById("inbox-list");
   if (!items.length) {
     showEl("inbox-card", false);
@@ -1626,7 +2166,10 @@ function renderInbox(items, notifyNew) {
          <button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
     return `<li class="row">
       <span class="badge">${esc(extBadge(it.name))}</span>
-      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
+      <div class="row-info">
+        <div class="row-name" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="row-sub">${fmtSize(it.size)}</div>
+      </div>
       <div class="row-acts">${actions}</div>
     </li>`;
   }).join("");
@@ -1651,6 +2194,7 @@ async function loadClipboard() {
 function renderClipboard(items) {
   cachedClips = items;
   const d = tr();
+  document.getElementById("clip-cnt").textContent = String(items.length);
   const el = document.getElementById("clip-list");
   if (!items.length) {
     el.innerHTML = `<li class="empty">${esc(d.no_notes)}</li>`;
@@ -1660,23 +2204,25 @@ function renderClipboard(items) {
     const srcLabel = it.source === "phone" ? d.phone_src : d.pc_src;
     if (it.kind === "image" && it.url) {
       const inlineUrl = it.url + "?inline=1";
+      const nm = it.name || it.text || "image.png";
       return `<li class="row">
-        <img class="clip-thumb" src="${esc(inlineUrl)}" alt="${esc(it.name || 'image')}" onclick="openPreview('${esc(it.url)}','${esc(it.name || 'image.png')}')">
+        <img class="clip-thumb" src="${esc(inlineUrl)}" alt="${esc(nm)}" onclick="openPreview('${esc(it.url)}','${esc(nm)}')">
         <div class="row-info">
-          <div class="row-name">${esc(it.name || it.text)}</div>
+          <div class="row-name" title="${esc(nm)}">${esc(nm)}</div>
           <div class="row-sub">${esc(srcLabel)} · ${fmtSize(it.size)}</div>
         </div>
         <div class="row-acts">
-          <button class="btn btn-sm" onclick="openPreview('${esc(it.url)}','${esc(it.name || 'image.png')}')">Preview</button>
-          <a class="btn btn-sm btn-primary" href="${esc(it.url)}" download="${esc(it.name || 'image.png')}">${esc(d.download)}</a>
+          <button class="btn btn-sm" onclick="openPreview('${esc(it.url)}','${esc(nm)}')">Preview</button>
+          <a class="btn btn-sm btn-primary" href="${esc(it.url)}" download="${esc(nm)}">${esc(d.download)}</a>
         </div>
       </li>`;
     }
+    const preview = oneLinePreview(it.text);
     const openBtn = it.is_url ? `<a class="btn btn-sm" href="${esc(it.text)}" target="_blank" rel="noopener">${esc(d.open)}</a>` : "";
     return `<li class="row">
+      <span class="badge">${esc(srcLabel)}</span>
       <div class="row-info">
-        <div class="clip-text">${esc(it.text)}</div>
-        <div class="row-sub">${esc(srcLabel)}</div>
+        <div class="row-name" title="${esc(it.text)}">${esc(preview)}</div>
       </div>
       <div class="row-acts">
         <button class="btn btn-sm btn-primary" data-text="${esc(it.text)}" onclick="copyText(this.dataset.text, this)">${esc(d.copy)}</button>
@@ -1727,13 +2273,17 @@ async function loadShelf() {
 }
 function renderShelf(items) {
   cachedShelf = items;
+  document.getElementById("shelf-cnt").textContent = String(items.length);
   if (!IS_LOCAL || !items.length) { showEl("shelf-card", false); return; }
   showEl("shelf-card", true);
   const d = tr();
   document.getElementById("shelf-list").innerHTML = items.map(it =>
     `<li class="row">
       <span class="badge">${it.is_dir ? "DIR" : esc(extBadge(it.name))}</span>
-      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${it.is_dir ? "Folder" : fmtSize(it.size)}</div></div>
+      <div class="row-info">
+        <div class="row-name" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="row-sub">${it.is_dir ? "Folder" : fmtSize(it.size)}</div>
+      </div>
       <button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="removeShelfItem(this.dataset.id)">${esc(d.remove)}</button>
     </li>`
   ).join("");
@@ -1764,6 +2314,7 @@ function renderBreadcrumb(path, rootName) {
 }
 function renderFiles(files) {
   cachedFiles = files;
+  document.getElementById("files-cnt").textContent = String(files.length);
   const d = tr();
   const el = document.getElementById("file-list");
   if (!files.length) { el.innerHTML = `<li class="empty">${esc(d.no_files)}</li>`; return; }
@@ -1772,7 +2323,7 @@ function renderFiles(files) {
     if (f.is_dir) {
       return `<li class="row clickable" data-path="${esc(fullPath)}" onclick="loadDir(this.dataset.path)">
         <span class="badge">DIR</span>
-        <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">Folder</div></div>
+        <div class="row-info"><div class="row-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="row-sub">Folder</div></div>
       </li>`;
     }
     const dlUrl = `/api/download?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(fullPath)}`;
@@ -1786,7 +2337,10 @@ function renderFiles(files) {
     const linkBtn = IS_LOCAL ? "" : `<button class="btn btn-sm" data-url="${esc(fullUrl)}" onclick="copyText(this.dataset.url, this)">Link</button>`;
     return `<li class="row">
       <span class="badge">${esc(extBadge(f.name))}</span>
-      <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">${fmtSize(f.size)}</div></div>
+      <div class="row-info">
+        <div class="row-name" title="${esc(f.name)}">${esc(f.name)}</div>
+        <div class="row-sub">${fmtSize(f.size)}</div>
+      </div>
       <div class="row-acts">
         ${prevBtn}
         ${openBtn}
@@ -1901,23 +2455,37 @@ async function uploadParallelChunked(file) {
 }
 
 // =========================================================================
-// Help Center (?) & Data-Driven Interactive Spotlight Walkthrough
+// Help Center (?) & Data-Driven Interactive Spotlight Walkthrough (2 Tracks)
 // =========================================================================
 const TOUR_STEPS = [
-  { targetSelector: "#laptop-qr-card", titleKey: "t_qr_t", descKey: "t_qr_d", preferredPlacement: "bottom", tourType: "onboarding" },
-  { targetSelector: "#laptop-dir-card", titleKey: "t_dir_t", descKey: "t_dir_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  // Concise Auto-Tour: First Install (5-6 core steps)
+  { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "right", tourType: "onboarding" },
   { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "onboarding" },
   { targetSelector: "#phone-upload-card", titleKey: "t_up_t", descKey: "t_up_d", preferredPlacement: "bottom", tourType: "onboarding" },
   { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "onboarding" },
-  { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "top", tourType: "onboarding" },
-  { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "top", tourType: "onboarding" },
+  { targetSelector: "#laptop-dir-card", titleKey: "t_dir_t", descKey: "t_dir_d", preferredPlacement: "right", tourType: "onboarding" },
+  { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "right", tourType: "onboarding" },
   { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "onboarding" },
-  { targetSelector: "#laptop-push-card", titleKey: "t_new_multi_t", descKey: "t_new_multi_d", preferredPlacement: "bottom", tourType: "major_update" },
-  { targetSelector: "#updates-card", titleKey: "t_new_upd_t", descKey: "t_new_upd_d", preferredPlacement: "top", tourType: "major_update" },
-  { targetSelector: "#devices-card", titleKey: "t_new_dev_t", descKey: "t_new_dev_d", preferredPlacement: "top", tourType: "major_update" },
-  { targetSelector: "#pnotif-card", titleKey: "t_new_otp_t", descKey: "t_new_otp_d", preferredPlacement: "top", tourType: "major_update" },
+
+  // Concise Auto-Tour: Major Update v6.0.0 (5 core steps)
+  { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "right", tourType: "major_update" },
+  { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "major_update" },
   { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "major_update" },
+  { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "right", tourType: "major_update" },
   { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "major_update" },
+
+  // Full Deep-Dive Tour (Manual replay via ? Help Center)
+  { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "right", tourType: "full" },
+  { targetSelector: "#laptop-qr-card", titleKey: "t_qr_t", descKey: "t_qr_d", preferredPlacement: "right", tourType: "full" },
+  { targetSelector: "#laptop-dir-card", titleKey: "t_dir_t", descKey: "t_dir_d", preferredPlacement: "right", tourType: "full" },
+  { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "full" },
+  { targetSelector: "#phone-upload-card", titleKey: "t_up_t", descKey: "t_up_d", preferredPlacement: "bottom", tourType: "full" },
+  { targetSelector: "#browser-card", titleKey: "t_browser_t", descKey: "t_browser_d", preferredPlacement: "top", tourType: "full" },
+  { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "full" },
+  { targetSelector: "#pnotif-card", titleKey: "t_otp_t", descKey: "t_otp_d", preferredPlacement: "top", tourType: "full" },
+  { targetSelector: "#history-card", titleKey: "t_hist_t", descKey: "t_hist_d", preferredPlacement: "top", tourType: "full" },
+  { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "right", tourType: "full" },
+  { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "full" },
 ];
 
 let tourActive = false;
@@ -1928,6 +2496,7 @@ let tourObservedEl = null;
 let tourRafId = 0;
 let tourScrollSyncUntil = 0;
 let tourAutoChecked = false;
+let tourStepSeq = 0;
 
 function renderHelpContent() {
   const d = tr();
@@ -2003,7 +2572,7 @@ function maybeAutoStartTour() {
 }
 
 function markTourCompleted() {
-  const curVer = (serverInfo && serverInfo.version) || "5.1.0";
+  const curVer = (serverInfo && serverInfo.version) || "6.0.0";
   const curMajor = parseMajorNumber(curVer);
   const curTag = "v" + String(curVer).replace(/^v/i, "");
   if (serverInfo) {
@@ -2090,12 +2659,37 @@ function stepTour(delta) {
 
 function finishTour(persist) {
   tourActive = false;
+  tourStepSeq++;
   detachTourObservers();
   showEl("tour-root", false);
   if (persist) markTourCompleted();
 }
 
-function showTourStep(idx, dir) {
+// Auto-expand collapsed > accordion and await transitionend + double rAF before measuring (QC #5)
+function ensureStepTargetReady(el) {
+  const acc = el.classList.contains("acc") ? el : el.closest(".acc");
+  const doubleRaf = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+  if (!acc || !acc.classList.contains("collapsed")) {
+    return doubleRaf();
+  }
+  const body = acc.querySelector(".acc-body");
+  return new Promise(resolve => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      if (body) body.removeEventListener("transitionend", onEnd);
+      doubleRaf().then(resolve);
+    };
+    const onEnd = (ev) => { if (ev.target === body) done(); };
+    if (body) body.addEventListener("transitionend", onEnd);
+    setAccordionOpen(acc.id, true, false);
+    setTimeout(done, 240);
+  });
+}
+
+async function showTourStep(idx, dir) {
+  const mySeq = ++tourStepSeq;
   let i = idx;
   let targetEl = null;
   while (i >= 0 && i < tourStepsQueue.length) {
@@ -2105,6 +2699,11 @@ function showTourStep(idx, dir) {
   }
   if (!targetEl) { finishTour(true); return; }
   tourIndex = i;
+  renderTourCardContent();
+
+  await ensureStepTargetReady(targetEl);
+  if (!tourActive || mySeq !== tourStepSeq) return;
+
   if (tourResizeObs) {
     if (tourObservedEl && tourObservedEl !== document.body) {
       try { tourResizeObs.unobserve(tourObservedEl); } catch (_) {}
@@ -2112,9 +2711,9 @@ function showTourStep(idx, dir) {
     tourObservedEl = targetEl;
     try { tourResizeObs.observe(targetEl); } catch (_) {}
   }
-  renderTourCardContent();
+
   const rect = targetEl.getBoundingClientRect();
-  if (rect.top < 72 || rect.bottom > window.innerHeight - 72) {
+  if (rect.top < 64 || rect.bottom > window.innerHeight - 64) {
     targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
     tourScrollSyncUntil = performance.now() + 420;
   }
@@ -2155,7 +2754,7 @@ function scheduleTourReposition() {
 function computeTourGeometry(rect, pw, ph, preferred) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const pad = 8;
+  const pad = 7;
   const margin = 12;
   const gap = 34;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -2172,21 +2771,27 @@ function computeTourGeometry(rect, pw, ph, preferred) {
   S.cy = S.top + S.height / 2;
 
   const fits = {
-    bottom: S.bottom + gap + ph + margin <= vh,
-    top: S.top - gap - ph - margin >= 0,
     right: S.right + gap + pw + margin <= vw,
     left: S.left - gap - pw - margin >= 0,
+    bottom: S.bottom + gap + ph + margin <= vh,
+    top: S.top - gap - ph - margin >= 0,
   };
   const order = [];
   if (preferred) order.push(preferred);
-  for (const p of ["bottom", "top", "right", "left"]) {
+  for (const p of ["right", "bottom", "top", "left"]) {
     if (!order.includes(p)) order.push(p);
   }
   let place = order.find(p => fits[p]);
   if (!place) place = (vh - S.bottom >= S.top) ? "bottom" : "top";
 
   let cardX, cardY;
-  if (place === "bottom" || place === "top") {
+  if (place === "right") {
+    cardX = clamp(S.right + gap, margin, vw - pw - margin);
+    cardY = clamp(S.top + 12, margin + 52, vh - ph - margin);
+  } else if (place === "left") {
+    cardX = clamp(S.left - gap - pw, margin, vw - pw - margin);
+    cardY = clamp(S.top + 12, margin + 52, vh - ph - margin);
+  } else if (place === "bottom" || place === "top") {
     cardY = place === "bottom"
       ? clamp(S.bottom + gap, margin, vh - ph - margin)
       : clamp(S.top - gap - ph, margin, vh - ph - margin);
@@ -2197,12 +2802,6 @@ function computeTourGeometry(rect, pw, ph, preferred) {
     } else {
       cardX = clamp(S.cx - pw / 2, margin, vw - pw - margin);
     }
-  } else if (place === "right") {
-    cardX = clamp(S.right + gap, margin, vw - pw - margin);
-    cardY = clamp(S.cy - ph / 2, margin, vh - ph - margin);
-  } else {
-    cardX = clamp(S.left - gap - pw, margin, vw - pw - margin);
-    cardY = clamp(S.cy - ph / 2, margin, vh - ph - margin);
   }
 
   const cardRight = cardX + pw;
@@ -2216,7 +2815,15 @@ function computeTourGeometry(rect, pw, ph, preferred) {
   let elbowD = "";
   let ax = S.cx, ay = S.bottom, dir = "up";
 
-  if (isBelow || isAbove) {
+  if (isRight || isLeft) {
+    ax = isRight ? S.right : S.left;
+    ay = clamp(S.top + Math.min(48, S.height * 0.35), S.top + 16, S.bottom - 16);
+    dir = isRight ? "left" : "right";
+    const sx = isRight ? cardX : cardRight;
+    const sy = clamp(cardY + Math.min(64, ph * 0.42), cardY + 20, cardBottom - 20);
+    const midX = (sx + ax) / 2;
+    elbowD = `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ay} L ${ax} ${ay}`;
+  } else if (isBelow || isAbove) {
     ay = isBelow ? S.bottom : S.top;
     dir = isBelow ? "up" : "down";
     const sySide = isBelow ? cardY + Math.min(34, ph * 0.32) : cardBottom - Math.min(34, ph * 0.32);
@@ -2239,14 +2846,6 @@ function computeTourGeometry(rect, pw, ph, preferred) {
       const midY = (sy + ay) / 2;
       elbowD = `M ${sx} ${sy} L ${sx} ${midY} L ${ax} ${midY} L ${ax} ${ay}`;
     }
-  } else if (isRight || isLeft) {
-    ax = isRight ? S.right : S.left;
-    ay = clamp(S.cy, S.top + 16, S.bottom - 16);
-    dir = isRight ? "left" : "right";
-    const sx = isRight ? cardX : cardRight;
-    const sy = clamp(cardCy, cardY + 20, cardBottom - 20);
-    const midX = (sx + ax) / 2;
-    elbowD = `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ay} L ${ax} ${ay}`;
   } else {
     const sx = cardX;
     const sy = cardY + Math.min(30, ph * 0.3);
