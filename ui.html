@@ -58,6 +58,84 @@ body {
   padding: 3px 7px;
   font-size: 12px;
 }
+.help-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.help-btn:hover { border-color: var(--ok); color: var(--ok); }
+.badge-major { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
+.badge-small { color: var(--muted); }
+
+.help-body { padding: 14px 16px; text-align: left; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.help-tour-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.help-sec-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.help-list { display: flex; flex-direction: column; gap: 8px; }
+.help-item { padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+.help-item-t { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.help-item-d { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+.tour-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.tour-svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; }
+.tour-glow-outer { fill: none; stroke: rgba(52, 211, 153, 0.34); stroke-width: 8; }
+.tour-glow-inner { fill: none; stroke: #34d399; stroke-width: 2; }
+.tour-elbow { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tour-arrow-tip { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tour-anchor-halo { fill: rgba(52, 211, 153, 0.24); }
+.tour-anchor-dot { fill: #34d399; stroke: #0e0e10; stroke-width: 1.5; }
+.tour-card {
+  position: fixed;
+  width: 324px;
+  max-width: calc(100vw - 24px);
+  background: #141418;
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  pointer-events: auto;
+  z-index: 92;
+}
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.tour-badge {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 99px;
+  padding: 2px 9px;
+}
+.tour-dots { display: flex; align-items: center; gap: 5px; }
+.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: #3f3f46; transition: width 0.2s ease, background 0.2s ease; }
+.tour-dot.active { width: 18px; background: var(--ok); }
+.tour-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+.tour-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tour-skip { background: transparent; border: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.tour-skip:hover { color: var(--text); }
+.tour-nav { display: flex; align-items: center; gap: 6px; }
 
 .wrap {
   max-width: 680px;
@@ -306,6 +384,7 @@ body {
         <option value="ko">한국어</option>
         <option value="id">ID</option>
       </select>
+      <button class="help-btn" id="help-btn" type="button" onclick="openHelpModal()" title="Help Center" aria-label="Help Center">?</button>
     </div>
   </div>
 </header>
@@ -424,7 +503,7 @@ body {
     <div class="card-head">
       <span class="label" data-i18n="upd_lbl">Versions &amp; Updates (PC / Android)</span>
       <div class="row-acts">
-        <span class="muted" id="upd-cur-lbl" style="font-size:12px">v5.0.0</span>
+        <span class="muted" id="upd-cur-lbl" style="font-size:12px">v5.1.0</span>
         <button class="btn btn-sm" id="upd-check-btn" onclick="checkUpdates(this)" data-i18n="upd_check">Check Updates</button>
       </div>
     </div>
@@ -489,6 +568,74 @@ body {
   </div>
 </div>
 
+<div class="modal hidden" id="help-modal" onclick="if(event.target===this)closeHelpModal()">
+  <div class="modal-box" style="max-width:600px">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="row-name" data-i18n="help_title">Help Center</span>
+        <span class="badge" id="help-ver-badge">v5.1.0</span>
+      </div>
+      <button class="btn btn-sm" onclick="closeHelpModal()" data-i18n="close">Close</button>
+    </div>
+    <div class="help-body">
+      <div class="help-tour-bar">
+        <div>
+          <div class="help-item-t" data-i18n="help_tour_title">Interactive Walkthrough</div>
+          <div class="help-item-d" data-i18n="help_tour_sub">Replay the guided spotlight tour anytime.</div>
+        </div>
+        <div class="row-acts">
+          <button class="btn btn-sm btn-primary" type="button" onclick="replayTour('onboarding')" data-i18n="tour_full_btn">Full Tour</button>
+          <button class="btn btn-sm" type="button" onclick="replayTour('major_update')" data-i18n="tour_new_btn">What's New</button>
+        </div>
+      </div>
+      <div>
+        <div class="help-sec-title" data-i18n="help_guide_hdr">Quick Guide</div>
+        <div class="help-list" id="help-guide-list"></div>
+      </div>
+      <div>
+        <div class="help-sec-title" data-i18n="help_faq_hdr">Troubleshooting</div>
+        <div class="help-list" id="help-faq-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tour-root hidden" id="tour-root">
+  <svg class="tour-svg" id="tour-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <mask id="tour-mask">
+        <rect x="0" y="0" width="100%" height="100%" fill="#ffffff"></rect>
+        <rect id="tour-cutout-rect" x="0" y="0" width="0" height="0" rx="10" ry="10" fill="#000000"></rect>
+      </mask>
+      <filter id="tour-blur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="3.5"></feGaussianBlur>
+      </filter>
+    </defs>
+    <rect x="0" y="0" width="100%" height="100%" fill="rgba(6, 6, 8, 0.74)" mask="url(#tour-mask)"></rect>
+    <rect class="tour-glow-outer" id="tour-glow-outer" x="0" y="0" width="0" height="0" rx="12" ry="12" filter="url(#tour-blur)"></rect>
+    <rect class="tour-glow-inner" id="tour-glow-inner" x="0" y="0" width="0" height="0" rx="10" ry="10"></rect>
+    <path class="tour-elbow" id="tour-elbow" d=""></path>
+    <path class="tour-arrow-tip" id="tour-arrow-tip" d=""></path>
+    <circle class="tour-anchor-halo" id="tour-anchor-halo" cx="-20" cy="-20" r="8"></circle>
+    <circle class="tour-anchor-dot" id="tour-anchor-dot" cx="-20" cy="-20" r="4"></circle>
+  </svg>
+  <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-head">
+      <span class="tour-badge" id="tour-step-badge">Step 1 / 1</span>
+      <div class="tour-dots" id="tour-dots"></div>
+    </div>
+    <div class="tour-title" id="tour-title"></div>
+    <div class="tour-desc" id="tour-desc"></div>
+    <div class="tour-foot">
+      <button class="tour-skip" id="tour-skip" type="button" onclick="finishTour(true)" data-i18n="tour_skip">Skip tour</button>
+      <div class="tour-nav">
+        <button class="btn btn-sm" id="tour-back" type="button" onclick="stepTour(-1)" data-i18n="tour_back">Back</button>
+        <button class="btn btn-sm btn-primary" id="tour-next" type="button" onclick="stepTour(1)" data-i18n="tour_next">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <footer class="footer">
   <span>WirelessUP</span>
   <span>-Lana Auburnwood</span>
@@ -532,6 +679,52 @@ const I18N = {
     no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
     clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
     preparing: "Preparing", done: "Done", failed_start: "Failed to start", interrupted: "Interrupted — re-select file to resume",
+    help_title: "Help Center", help_tour_title: "Interactive Walkthrough",
+    help_tour_sub: "Replay the guided spotlight tour anytime.",
+    tour_full_btn: "Full Tour", tour_new_btn: "What's New",
+    help_guide_hdr: "Quick Guide", help_faq_hdr: "Troubleshooting",
+    tour_step_lbl: "Step", tour_skip: "Skip tour", tour_back: "Back", tour_next: "Next", tour_done: "Done",
+    rel_major: "MAJOR", rel_small: "SMALL",
+    t_qr_t: "Connect Phone Instantly",
+    t_qr_d: "Scan this QR once or open the Android app for 1-tap auto-discovery on the same Wi-Fi or USB cable.",
+    t_dir_t: "Folders & Auto-Open App",
+    t_dir_d: "Pick where incoming phone files are saved and choose whether they open in File Explorer, WinRAR, or a custom .exe.",
+    t_push_t: "Send Files & Multi-Select",
+    t_push_d: "Click here to share files zero-copy, or select multiple items in Windows Explorer and double-tap Ctrl / shake / right-click while dragging.",
+    t_up_t: "Fast Parallel Upload",
+    t_up_d: "Pick or drop files here to stream straight to your PC with automatic parallel chunking and resume.",
+    t_clip_t: "2-Way Clipboard & Images",
+    t_clip_d: "Text, links, OTPs, and screenshots sync automatically between PC and Phone without manual copy-paste.",
+    t_dev_t: "Trusted Devices & USB Tunnel",
+    t_dev_d: "Approve new phones with 1 click or a 4-digit PIN, forget devices anytime, or plug in USB for automatic ADB tunneling.",
+    t_upd_t: "In-App Versions & Rollback",
+    t_upd_d: "Check GitHub Releases directly here to Update, Stay on current version, Rollback offline, or push the APK over LAN.",
+    t_help_t: "Help Center & Replay Tour",
+    t_help_d: "Need a refresher? Click ? anytime to read the quick guide, troubleshoot issues, or replay this walkthrough.",
+    t_new_multi_t: "Multi-File Explorer Batch",
+    t_new_multi_d: "Highlight multiple files in Explorer and double-tap Ctrl to beam the whole batch to your phone into one Batch folder.",
+    t_new_upd_t: "Smart Update & Rollback",
+    t_new_upd_d: "Every release is tagged MAJOR or SMALL. Major releases highlight new features; small updates stay out of your way.",
+    t_new_dev_t: "Device Trust Controls",
+    t_new_dev_d: "Manage trusted phones with PIN/Approve, Forget, or Forget All, plus automatic USB ADB tunnel detection.",
+    t_new_otp_t: "Mirrored Notifications & OTP",
+    t_new_otp_d: "View phone notifications here and auto-copy 4-8 digit OTP codes straight into your PC clipboard.",
+    hg_1_t: "1. Zero-Drag Multi-File (Windows Explorer)",
+    hg_1_d: "Select one or multiple files in File Explorer or Desktop, then double-tap Ctrl (or right-click while dragging / shake the mouse) to open the Drop Ring and send them instantly.",
+    hg_2_t: "2. 2-Way Clipboard & Screenshots",
+    hg_2_d: "Copying text or taking a screenshot on PC syncs to Android automatically. On Android, use the persistent notification 'Send Clipboard' button, Quick Settings tile, or text-selection 'Send to PC' without opening the app.",
+    hg_3_t: "3. Auto-Open Received Files",
+    hg_3_d: "Choose File Explorer (highlights the file), System Default App, WinRAR, 7-Zip, or any custom .exe on PC. On Android, pick ZArchiver or your preferred file manager.",
+    hg_4_t: "4. In-App Update, Stay & Rollback",
+    hg_4_d: "Use Versions & Updates to switch versions with 1 click (up to 3 local EXE versions cached for instant offline rollback) or push the APK directly to your phone over LAN.",
+    hf_1_t: "Phone cannot reach PC?",
+    hf_1_d: "Make sure both devices are on the same Wi-Fi/hotspot, check Windows Firewall allows WirelessUP on port 8080, or switch the IP tab above if you have VPN/virtual adapters. You can also plug in USB with ADB enabled.",
+    hf_2_t: "Pairing prompt / want to reset access?",
+    hf_2_d: "Approve the phone in Trusted Devices (1 click) or type the 4-digit PIN. Click 'Forget' or 'Forget All' to revoke access immediately.",
+    hf_3_t: "Walkthrough did not pop up after update?",
+    hf_3_d: "By design, Small Updates (MINOR/PATCH bugfixes) never interrupt you automatically. Only First Install and Major Updates auto-launch the tour; you can replay it here anytime.",
+    hf_4_t: "Keyboard shortcuts during tour",
+    hf_4_d: "Press ArrowLeft / ArrowRight to move between steps, or Esc to close and save your progress immediately.",
   },
   zh: {
     connecting: "连接中", connected: "已连接", reconnecting: "重连中",
@@ -560,6 +753,52 @@ const I18N = {
     no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
     clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
     preparing: "准备中", done: "完成", failed_start: "启动失败", interrupted: "传输中断 — 重新选择文件即可续传",
+    help_title: "帮助中心", help_tour_title: "交互式功能引导",
+    help_tour_sub: "随时重新播放高亮引导教程。",
+    tour_full_btn: "完整引导", tour_new_btn: "新功能导览",
+    help_guide_hdr: "快速使用指南", help_faq_hdr: "常见问题排查",
+    tour_step_lbl: "步骤", tour_skip: "跳过引导", tour_back: "上一步", tour_next: "下一步", tour_done: "完成",
+    rel_major: "MAJOR", rel_small: "SMALL",
+    t_qr_t: "快速连接手机",
+    t_qr_d: "打开安卓 App 自动发现一键连接，或使用手机扫码连接同一 Wi-Fi / USB 隧道。",
+    t_dir_t: "目录与自动打开应用",
+    t_dir_d: "设置手机传来的保存目录，并可选择自动用资源管理器、WinRAR 或自定义程序打开。",
+    t_push_t: "发送与批量多选文件",
+    t_push_d: "点击此处零拷贝分享文件，或在资源管理器框选多个文件后双击 Ctrl / 摇晃鼠标即可批量发送到手机。",
+    t_up_t: "高速分片并行上传",
+    t_up_d: "选择或拖入文件，自动分片多线程高速上传至电脑并支持断点续传。",
+    t_clip_t: "双向剪贴板与截图同步",
+    t_clip_d: "文字、链接、验证码和截图可在电脑与手机之间自动实时同步。",
+    t_dev_t: "已信任设备与 USB 隧道",
+    t_dev_d: "通过一键允许或 4 位 PIN 授权新设备，随时忘记设备，或插上数据线自动启用 ADB 隧道。",
+    t_upd_t: "应用内版本管理与回退",
+    t_upd_d: "直接在此检查更新、选择升级、保持当前版本、离线回退或局域网推送安卓 APK。",
+    t_help_t: "帮助中心与重播引导",
+    t_help_d: "随时点击右上角 ? 查看指南、排查问题或重新播放交互式引导。",
+    t_new_multi_t: "资源管理器批量发送",
+    t_new_multi_d: "在文件资源管理器中框选多个文件并双击 Ctrl，即可整批发送到手机并归入同一个 Batch 文件夹。",
+    t_new_upd_t: "智能大/小版本更新管理",
+    t_new_upd_d: "版本分为 MAJOR 与 SMALL：重大版本自动展示新功能导览，小版本静默更新不打扰。",
+    t_new_dev_t: "设备信任与一键忘记",
+    t_new_dev_d: "支持 PIN / 一键允许配对、单个忘记或全部忘记，并支持 USB ADB 自动通道。",
+    t_new_otp_t: "手机通知与验证码自动复制",
+    t_new_otp_d: "手机通知同步到电脑，并可自动提取 4-8 位验证码写入电脑剪贴板。",
+    hg_1_t: "1. 资源管理器零拖拽多文件发送",
+    hg_1_d: "在 Windows 资源管理器或桌面框选一个或多个文件，双击 Ctrl（或拖动时右键 / 摇晃鼠标）即可唤出悬浮圈直接发送到手机。",
+    hg_2_t: "2. 双向剪贴板与截图同步",
+    hg_2_d: "电脑复制文字或截图会自动同步到手机；手机端可直接点击常驻通知栏“发送剪贴板”、快捷磁贴或选中文字菜单发送，无需打开 App。",
+    hg_3_t: "3. 收到文件自动打开",
+    hg_3_d: "电脑端可自由选择资源管理器定位、系统默认程序、WinRAR、7-Zip 或任意 .exe；手机端可选 ZArchiver 或任意文件管理器。",
+    hg_4_t: "4. 应用内更新、保持与回退",
+    hg_4_d: "在版本管理中一键切换版本（本地缓存最近 3 个 EXE，断网也能回退），并可直接经局域网推送 APK 到手机。",
+    hf_1_t: "手机连不上电脑？",
+    hf_1_d: "确认设备处于同一 Wi-Fi/热点，放行 Windows 防火墙 8080 端口，或在上方切换正确网卡 IP；也可使用 USB + ADB 自动隧道。",
+    hf_2_t: "配对提示 / 想重置已授权设备？",
+    hf_2_d: "在已信任设备中点击允许或输入 4 位 PIN，点击“忘记”或“全部忘记”即可立即撤销权限。",
+    hf_3_t: "更新后为什么没自动弹出引导？",
+    hf_3_d: "小更新（MINOR/PATCH 修复）默认完全静默不打扰，仅首次安装或大版本更新自动弹出；你随时可在此手动重播。",
+    hf_4_t: "引导模式键盘快捷键",
+    hf_4_d: "支持左右方向键切换步骤，按 Esc 立即关闭并保存进度。",
   },
   ko: {
     connecting: "연결 중", connected: "연결됨", reconnecting: "재연결 중",
@@ -588,6 +827,52 @@ const I18N = {
     no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
     clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
     preparing: "준비 중", done: "완료", failed_start: "시작 실패", interrupted: "중단됨 — 파일을 다시 선택하면 이어서 전송됩니다",
+    help_title: "도움말 센터", help_tour_title: "인터랙티브 가이드 투어",
+    help_tour_sub: "언제든 스포트라이트 가이드를 다시 볼 수 있습니다.",
+    tour_full_btn: "전체 투어", tour_new_btn: "새 기능 안내",
+    help_guide_hdr: "빠른 사용 가이드", help_faq_hdr: "문제 해결",
+    tour_step_lbl: "단계", tour_skip: "투어 건너뛰기", tour_back: "이전", tour_next: "다음", tour_done: "완료",
+    rel_major: "MAJOR", rel_small: "SMALL",
+    t_qr_t: "휴대폰 빠른 연결",
+    t_qr_d: "Android 앱에서 원탭 자동 검색으로 연결하거나 QR을 스캔해 같은 Wi-Fi 또는 USB로 연결하세요.",
+    t_dir_t: "폴더 및 자동 열기 앱",
+    t_dir_d: "수신 파일 저장 위치를 정하고 파일 탐색기, WinRAR 또는 사용자 지정 .exe로 자동 열기를 설정합니다.",
+    t_push_t: "파일 전송 및 다중 선택",
+    t_push_d: "여기서 바로 공유하거나 Windows 탐색기에서 여러 파일을 선택한 뒤 Ctrl 두 번 누르기 / 드래그 중 우클릭으로 전송하세요.",
+    t_up_t: "병렬 고속 업로드",
+    t_up_d: "파일을 선택하거나 끌어다 놓으면 병렬 청크 업로드와 이어 올리기로 빠르게 PC로 전송됩니다.",
+    t_clip_t: "양방향 클립보드 및 이미지",
+    t_clip_d: "텍스트, 링크, OTP, 스크린샷이 PC와 휴대폰 간 자동으로 실시간 동기화됩니다.",
+    t_dev_t: "신뢰할 수 있는 기기 및 USB 터널",
+    t_dev_d: "원클릭 승인 또는 4자리 PIN으로 기기를 등록하고 언제든 삭제하거나 USB ADB 터널을 자동 사용하세요.",
+    t_upd_t: "앱 내 버전 관리 및 롤백",
+    t_upd_d: "GitHub 릴리스를 확인해 업데이트, 현재 버전 유지, 오프라인 롤백 또는 LAN APK 푸시를 실행하세요.",
+    t_help_t: "도움말 센터 및 투어 다시 보기",
+    t_help_d: "언제든 우측 상단 ? 버튼을 눌러 사용법, 문제 해결 또는 가이드 투어를 다시 실행할 수 있습니다.",
+    t_new_multi_t: "탐색기 다중 파일 배치 전송",
+    t_new_multi_d: "탐색기에서 여러 파일을 선택한 뒤 Ctrl을 두 번 누르면 휴대폰의 하나의 Batch 폴더로 묶여 전송됩니다.",
+    t_new_upd_t: "메이저/소규모 업데이트 구분",
+    t_new_upd_d: "릴리스에 MAJOR/SMALL 배지가 표시됩니다. 소규모 업데이트는 방해 없이 조용히 적용됩니다.",
+    t_new_dev_t: "기기 신뢰 및 전체 삭제",
+    t_new_dev_d: "PIN/승인 페어링, 개별 삭제, 모두 삭제 및 USB ADB 자동 터널을 지원합니다.",
+    t_new_otp_t: "휴대폰 알림 및 OTP 자동 복사",
+    t_new_otp_d: "휴대폰 알림을 PC에서 확인하고 4-8자리 OTP 코드를 PC 클립보드에 자동 복사합니다.",
+    hg_1_t: "1. 탐색기 다중 파일 간편 전송",
+    hg_1_d: "Windows 탐색기나 바탕화면에서 여러 파일을 선택한 뒤 Ctrl 두 번 누르기(또는 드래그 중 우클릭/마우스 흔들기)로 즉시 전송하세요.",
+    hg_2_t: "2. 양방향 클립보드 및 스크린샷",
+    hg_2_d: "PC에서 복사하거나 스크린샷을 찍으면 휴대폰으로 자동 동기화됩니다. Android에서는 앱을 열지 않고 알림창 버튼, 빠른 설정 타일, 텍스트 선택 메뉴로 바로 보낼 수 있습니다.",
+    hg_3_t: "3. 수신 파일 자동 열기",
+    hg_3_d: "PC에서는 파일 탐색기, 기본 앱, WinRAR, 7-Zip 또는 원하는 .exe를 지정하고 Android에서는 ZArchiver 등 파일 관리자를 선택하세요.",
+    hg_4_t: "4. 앱 내 업데이트, 유지 및 롤백",
+    hg_4_d: "클릭 한 번으로 버전을 전환(최근 3개 EXE 로컬 캐시로 오프라인 롤백 가능)하고 LAN으로 APK를 바로 보낼 수 있습니다.",
+    hf_1_t: "휴대폰이 PC에 연결되지 않나요?",
+    hf_1_d: "같은 Wi-Fi/핫스팟인지 확인하고 Windows 방화벽 8080 포트를 허용하거나 상단 IP 탭을 전환하세요. USB + ADB 자동 터널도 사용할 수 있습니다.",
+    hf_2_t: "페어링 요청 / 기기 접근 초기화",
+    hf_2_d: "신뢰할 수 있는 기기에서 승인하거나 4자리 PIN을 입력하세요. 삭제/모두 삭제로 즉시 권한을 해제할 수 있습니다.",
+    hf_3_t: "업데이트 후 투어가 자동으로 안 뜨나요?",
+    hf_3_d: "소규모 업데이트(MINOR/PATCH)는 방해하지 않도록 자동 투어가 비활성화됩니다. 최초 설치나 메이저 업데이트 시 자동 실행되며 여기서 언제든 다시 볼 수 있습니다.",
+    hf_4_t: "투어 키보드 단축키",
+    hf_4_d: "좌/우 방향키로 단계를 이동하고 Esc로 즉시 닫고 진행 상태를 저장합니다.",
   },
   id: {
     connecting: "Menghubungkan", connected: "Terhubung", reconnecting: "Menyambung ulang",
@@ -616,6 +901,52 @@ const I18N = {
     no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
     clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
     preparing: "Menyiapkan", done: "Selesai", failed_start: "Gagal memulai", interrupted: "Terputus — pilih ulang file untuk melanjutkan",
+    help_title: "Pusat Bantuan", help_tour_title: "Panduan Interaktif",
+    help_tour_sub: "Putar ulang tur panduan fitur kapan saja.",
+    tour_full_btn: "Tur Lengkap", tour_new_btn: "Fitur Baru",
+    help_guide_hdr: "Cara Menggunakan", help_faq_hdr: "Bantuan & Solusi",
+    tour_step_lbl: "Langkah", tour_skip: "Lewati tur", tour_back: "Kembali", tour_next: "Lanjut", tour_done: "Selesai",
+    rel_major: "MAJOR", rel_small: "SMALL",
+    t_qr_t: "Sambungkan HP Sekejap",
+    t_qr_d: "Buka aplikasi Android untuk koneksi otomatis 1-tap, atau scan QR ini sekali lewat Wi-Fi maupun kabel USB.",
+    t_dir_t: "Folder & Aplikasi Buka Otomatis",
+    t_dir_d: "Atur lokasi file masuk dari HP dan pilih aplikasi pembukanya: File Explorer, WinRAR, atau .exe pilihanmu.",
+    t_push_t: "Kirim File & Blok Banyak File",
+    t_push_d: "Klik di sini untuk kirim cepat, atau blok beberapa file di Windows Explorer lalu tekan Ctrl 2x / klik kanan saat drag.",
+    t_up_t: "Upload Paralel Cepat",
+    t_up_d: "Pilih atau seret file ke sini untuk kirim langsung ke PC dengan pemecahan paralel dan resume otomatis.",
+    t_clip_t: "Clipboard 2 Arah & Screenshot",
+    t_clip_d: "Teks, tautan, kode OTP, dan gambar/screenshot tersinkron otomatis antara PC dan HP.",
+    t_dev_t: "Perangkat Terpercaya & USB Tunnel",
+    t_dev_d: "Izinkan HP baru dengan 1 klik atau PIN 4 digit, lupakan perangkat kapan saja, atau colok USB untuk tunnel ADB otomatis.",
+    t_upd_t: "Update, Stay & Rollback di Aplikasi",
+    t_upd_d: "Cek rilis GitHub langsung dari sini untuk Update, tetap di versi lama, Rollback offline, atau kirim APK ke HP lewat LAN.",
+    t_help_t: "Pusat Bantuan & Ulangi Tur",
+    t_help_d: "Masih bingung? Klik tombol ? kapan saja untuk melihat cara pakai, solusi kendala, atau memutar ulang panduan ini.",
+    t_new_multi_t: "Kirim Batch Multi-File Explorer",
+    t_new_multi_d: "Blok banyak file di Explorer lalu tekan Ctrl 2x untuk mengirim semuanya sekaligus ke satu folder Batch di HP.",
+    t_new_upd_t: "Deteksi Update Major vs Small",
+    t_new_upd_d: "Setiap rilis ditandai MAJOR atau SMALL. Update besar menyorot fitur baru; update kecil langsung jalan tanpa mengganggu.",
+    t_new_dev_t: "Kontrol Akses Perangkat",
+    t_new_dev_d: "Kelola HP terpercaya dengan PIN/Izin, Lupakan satu per satu atau Lupakan Semua, plus tunnel USB ADB otomatis.",
+    t_new_otp_t: "Notifikasi HP & Auto-Salin OTP",
+    t_new_otp_d: "Pantau notifikasi penting dari HP dan salin kode OTP 4-8 digit otomatis ke clipboard PC.",
+    hg_1_t: "1. Kirim Banyak File dari File Explorer",
+    hg_1_d: "Blok satu atau banyak file di File Explorer / Desktop, lalu tekan Ctrl 2x (atau klik kanan saat drag / goyangkan mouse) untuk memunculkan Drop Ring dan langsung kirim ke HP.",
+    hg_2_t: "2. Clipboard 2 Arah Tanpa Buka Aplikasi",
+    hg_2_d: "Salin teks atau screenshot di PC langsung masuk ke HP. Dari HP, gunakan tombol 'Kirim Clipboard' di notifikasi permanen, Quick Tile, atau menu blok teks 'Send to PC' tanpa perlu buka aplikasi.",
+    hg_3_t: "3. Buka File Masuk Otomatis",
+    hg_3_d: "Pilih File Explorer (menyorot file), Aplikasi Default Windows, WinRAR, 7-Zip, atau .exe lainnya di PC. Di HP, pilih ZArchiver atau File Manager favoritmu.",
+    hg_4_t: "4. Update, Tetap & Rollback Langsung",
+    hg_4_d: "Buka bagian Versi & Pembaruan untuk ganti versi 1 klik (3 versi EXE tersimpan di cache untuk rollback offline) atau kirim APK langsung ke HP lewat LAN.",
+    hf_1_t: "HP tidak bisa terhubung ke PC?",
+    hf_1_d: "Pastikan HP dan PC di Wi-Fi/hotspot yang sama, izinkan port 8080 di Windows Firewall, atau ganti pilihan tab IP bila ada VPN. Bisa juga colok kabel USB dengan ADB aktif.",
+    hf_2_t: "Diminta PIN / ingin hapus akses HP?",
+    hf_2_d: "Klik Izinkan di daftar Perangkat Terpercaya atau masukkan PIN 4 digit. Gunakan tombol Lupakan / Lupakan Semua untuk mencabut izin seketika.",
+    hf_3_t: "Kenapa tur tidak muncul setelah update kecil?",
+    hf_3_d: "Update kecil (MINOR/PATCH) sengaja tidak memunculkan tur otomatis agar tidak mengganggu. Hanya instalasi pertama dan Major Update yang otomatis; kamu tetap bisa memutar ulang di sini kapan saja.",
+    hf_4_t: "Kontrol keyboard saat panduan aktif",
+    hf_4_d: "Gunakan panah kiri/kanan untuk berpindah langkah, atau tekan Esc untuk keluar dan langsung menyimpan status agar tidak berulang.",
   },
 };
 
@@ -675,6 +1006,8 @@ function applyLanguage() {
   if (cachedDevices) renderDevices(cachedDevices);
   renderHistory(cachedHistory);
   renderPhoneNotifs(cachedPNotifs);
+  renderHelpContent();
+  if (tourActive) renderTourCardContent();
 }
 
 async function changeLang(newLang) {
@@ -754,6 +1087,7 @@ async function initApp() {
   ]);
   connectSSE();
   bindPhoneUpload();
+  maybeAutoStartTour();
 }
 
 function bindClipboardPaste() {
@@ -948,10 +1282,12 @@ function renderUpdates(st) {
     if (r.apk) {
       acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="pushAndroidApk(this.dataset.tag, this)">${esc(d.upd_push_apk)}</button>`);
     }
+    const isMajor = (r.release_type || "").toLowerCase() === "major";
+    const typeBadge = `<span class="badge ${isMajor ? "badge-major" : "badge-small"}">${esc(isMajor ? d.rel_major : d.rel_small)}</span>`;
     return `<li class="row">
       <span class="badge">${esc(r.tag)}</span>
       <div class="row-info">
-        <div class="row-name">${esc(r.tag)}</div>
+        <div class="row-name" style="display:flex;align-items:center;gap:6px">${esc(r.tag)} ${typeBadge}</div>
         <div class="row-sub">${esc(subParts.join(" · "))}</div>
       </div>
       <div class="row-acts">${acts.join("")}</div>
@@ -1561,6 +1897,408 @@ async function uploadParallelChunked(file) {
     statEl.textContent = `${d.done} · ${((file.size / (1024 * 1024)) / elapsed).toFixed(1)} MB/s`;
   } catch (_) {
     statEl.textContent = d.interrupted;
+  }
+}
+
+// =========================================================================
+// Help Center (?) & Data-Driven Interactive Spotlight Walkthrough
+// =========================================================================
+const TOUR_STEPS = [
+  { targetSelector: "#laptop-qr-card", titleKey: "t_qr_t", descKey: "t_qr_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  { targetSelector: "#laptop-dir-card", titleKey: "t_dir_t", descKey: "t_dir_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  { targetSelector: "#phone-upload-card", titleKey: "t_up_t", descKey: "t_up_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "onboarding" },
+  { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "top", tourType: "onboarding" },
+  { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "top", tourType: "onboarding" },
+  { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "onboarding" },
+  { targetSelector: "#laptop-push-card", titleKey: "t_new_multi_t", descKey: "t_new_multi_d", preferredPlacement: "bottom", tourType: "major_update" },
+  { targetSelector: "#updates-card", titleKey: "t_new_upd_t", descKey: "t_new_upd_d", preferredPlacement: "top", tourType: "major_update" },
+  { targetSelector: "#devices-card", titleKey: "t_new_dev_t", descKey: "t_new_dev_d", preferredPlacement: "top", tourType: "major_update" },
+  { targetSelector: "#pnotif-card", titleKey: "t_new_otp_t", descKey: "t_new_otp_d", preferredPlacement: "top", tourType: "major_update" },
+  { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "major_update" },
+  { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "major_update" },
+];
+
+let tourActive = false;
+let tourStepsQueue = [];
+let tourIndex = 0;
+let tourResizeObs = null;
+let tourObservedEl = null;
+let tourRafId = 0;
+let tourScrollSyncUntil = 0;
+let tourAutoChecked = false;
+
+function renderHelpContent() {
+  const d = tr();
+  const verBadge = document.getElementById("help-ver-badge");
+  if (verBadge && serverInfo && serverInfo.version) {
+    verBadge.textContent = "v" + serverInfo.version;
+  }
+  const guideEl = document.getElementById("help-guide-list");
+  if (guideEl) {
+    const guides = [
+      [d.hg_1_t, d.hg_1_d], [d.hg_2_t, d.hg_2_d],
+      [d.hg_3_t, d.hg_3_d], [d.hg_4_t, d.hg_4_d],
+    ];
+    guideEl.innerHTML = guides.map(([t, desc]) =>
+      `<div class="help-item"><div class="help-item-t">${esc(t)}</div><div class="help-item-d">${esc(desc)}</div></div>`
+    ).join("");
+  }
+  const faqEl = document.getElementById("help-faq-list");
+  if (faqEl) {
+    const faqs = [
+      [d.hf_1_t, d.hf_1_d], [d.hf_2_t, d.hf_2_d],
+      [d.hf_3_t, d.hf_3_d], [d.hf_4_t, d.hf_4_d],
+    ];
+    faqEl.innerHTML = faqs.map(([q, a]) =>
+      `<div class="help-item"><div class="help-item-t">${esc(q)}</div><div class="help-item-d">${esc(a)}</div></div>`
+    ).join("");
+  }
+}
+
+function openHelpModal() {
+  if (tourActive) finishTour(false);
+  renderHelpContent();
+  showEl("help-modal", true);
+}
+function closeHelpModal() { showEl("help-modal", false); }
+function replayTour(tourType) {
+  closeHelpModal();
+  startTour(tourType, true);
+}
+
+function parseMajorNumber(verStr) {
+  const m = String(verStr || "").match(/\d+/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+
+function isTargetVisible(selector) {
+  const el = document.querySelector(selector);
+  if (!el || el.closest(".hidden")) return null;
+  if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return null;
+  const cs = window.getComputedStyle(el);
+  if (cs.display === "none" || cs.visibility === "hidden") return null;
+  return el;
+}
+
+function maybeAutoStartTour() {
+  if (tourAutoChecked || !serverInfo) return;
+  tourAutoChecked = true;
+  let trigger = "none";
+  if (IS_LOCAL) {
+    trigger = serverInfo.auto_tour || "none";
+  } else {
+    const seenMajor = parseInt(localStorage.getItem("wup_tour_major") || "0", 10) || 0;
+    const seenTag = localStorage.getItem("wup_tour_tag") || "";
+    const curMajor = parseMajorNumber(serverInfo.version);
+    const curTag = "v" + String(serverInfo.version || "").replace(/^v/i, "");
+    if (seenMajor <= 0) trigger = "onboarding";
+    else if (curMajor > seenMajor) trigger = "major_update";
+    else if (String(serverInfo.release_type || "").toLowerCase() === "major" && curTag !== seenTag) trigger = "major_update";
+  }
+  if (trigger === "onboarding" || trigger === "major_update") {
+    setTimeout(() => startTour(trigger, false), 280);
+  }
+}
+
+function markTourCompleted() {
+  const curVer = (serverInfo && serverInfo.version) || "5.1.0";
+  const curMajor = parseMajorNumber(curVer);
+  const curTag = "v" + String(curVer).replace(/^v/i, "");
+  if (serverInfo) {
+    serverInfo.auto_tour = "none";
+    serverInfo.last_tour_major_version = curMajor;
+    serverInfo.last_tour_tag = curTag;
+  }
+  try {
+    localStorage.setItem("wup_tour_major", String(curMajor));
+    localStorage.setItem("wup_tour_tag", curTag);
+  } catch (_) {}
+  if (IS_LOCAL) {
+    fetch("/api/tour/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+      body: "{}",
+      keepalive: true,
+    }).catch(() => {});
+  }
+}
+
+function startTour(tourType, isManual) {
+  const wanted = tourType || "onboarding";
+  const filtered = TOUR_STEPS.filter(s => s.tourType === wanted && isTargetVisible(s.targetSelector));
+  if (!filtered.length) {
+    if (!isManual) markTourCompleted();
+    return;
+  }
+  tourStepsQueue = filtered;
+  tourIndex = 0;
+  tourActive = true;
+  showEl("tour-root", true);
+  attachTourObservers();
+  showTourStep(0, 1);
+}
+
+function attachTourObservers() {
+  detachTourObservers();
+  window.addEventListener("resize", scheduleTourReposition, { passive: true });
+  window.addEventListener("scroll", scheduleTourReposition, { passive: true, capture: true });
+  window.addEventListener("keydown", onTourKeydown);
+  if (typeof ResizeObserver !== "undefined") {
+    tourResizeObs = new ResizeObserver(() => scheduleTourReposition());
+    tourResizeObs.observe(document.body);
+  }
+}
+
+function detachTourObservers() {
+  window.removeEventListener("resize", scheduleTourReposition);
+  window.removeEventListener("scroll", scheduleTourReposition, true);
+  window.removeEventListener("keydown", onTourKeydown);
+  if (tourResizeObs) {
+    tourResizeObs.disconnect();
+    tourResizeObs = null;
+  }
+  tourObservedEl = null;
+  if (tourRafId) {
+    cancelAnimationFrame(tourRafId);
+    tourRafId = 0;
+  }
+}
+
+function onTourKeydown(e) {
+  if (!tourActive) return;
+  if (e.key === "Escape") { e.preventDefault(); finishTour(true); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); stepTour(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); stepTour(-1); }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !tourActive) {
+    const hm = document.getElementById("help-modal");
+    if (hm && !hm.classList.contains("hidden")) closeHelpModal();
+  }
+});
+
+function stepTour(delta) {
+  if (!tourActive) return;
+  const nextIdx = tourIndex + delta;
+  if (nextIdx >= tourStepsQueue.length) { finishTour(true); return; }
+  if (nextIdx < 0) return;
+  showTourStep(nextIdx, delta >= 0 ? 1 : -1);
+}
+
+function finishTour(persist) {
+  tourActive = false;
+  detachTourObservers();
+  showEl("tour-root", false);
+  if (persist) markTourCompleted();
+}
+
+function showTourStep(idx, dir) {
+  let i = idx;
+  let targetEl = null;
+  while (i >= 0 && i < tourStepsQueue.length) {
+    targetEl = isTargetVisible(tourStepsQueue[i].targetSelector);
+    if (targetEl) break;
+    i += (dir >= 0 ? 1 : -1);
+  }
+  if (!targetEl) { finishTour(true); return; }
+  tourIndex = i;
+  if (tourResizeObs) {
+    if (tourObservedEl && tourObservedEl !== document.body) {
+      try { tourResizeObs.unobserve(tourObservedEl); } catch (_) {}
+    }
+    tourObservedEl = targetEl;
+    try { tourResizeObs.observe(targetEl); } catch (_) {}
+  }
+  renderTourCardContent();
+  const rect = targetEl.getBoundingClientRect();
+  if (rect.top < 72 || rect.bottom > window.innerHeight - 72) {
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    tourScrollSyncUntil = performance.now() + 420;
+  }
+  scheduleTourReposition();
+}
+
+function renderTourCardContent() {
+  const step = tourStepsQueue[tourIndex];
+  if (!step) return;
+  const d = tr();
+  const total = tourStepsQueue.length;
+  const isLast = tourIndex === total - 1;
+  document.getElementById("tour-step-badge").textContent = `${d.tour_step_lbl} ${tourIndex + 1} / ${total}`;
+  document.getElementById("tour-title").textContent = d[step.titleKey] || step.titleKey;
+  document.getElementById("tour-desc").textContent = d[step.descKey] || step.descKey;
+  document.getElementById("tour-skip").textContent = d.tour_skip;
+  const backBtn = document.getElementById("tour-back");
+  backBtn.textContent = d.tour_back;
+  backBtn.disabled = tourIndex === 0;
+  document.getElementById("tour-next").textContent = isLast ? d.tour_done : d.tour_next;
+  document.getElementById("tour-dots").innerHTML = tourStepsQueue.map((_, idx) =>
+    `<span class="tour-dot${idx === tourIndex ? " active" : ""}"></span>`
+  ).join("");
+}
+
+function scheduleTourReposition() {
+  if (!tourActive) return;
+  if (tourRafId) cancelAnimationFrame(tourRafId);
+  tourRafId = requestAnimationFrame(() => {
+    tourRafId = 0;
+    positionTourStep();
+    if (tourActive && performance.now() < tourScrollSyncUntil) {
+      scheduleTourReposition();
+    }
+  });
+}
+
+function computeTourGeometry(rect, pw, ph, preferred) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pad = 8;
+  const margin = 12;
+  const gap = 34;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  const S = {
+    left: Math.max(4, rect.left - pad),
+    top: Math.max(4, rect.top - pad),
+    right: Math.min(vw - 4, rect.right + pad),
+    bottom: Math.min(vh - 4, rect.bottom + pad),
+  };
+  S.width = Math.max(16, S.right - S.left);
+  S.height = Math.max(16, S.bottom - S.top);
+  S.cx = S.left + S.width / 2;
+  S.cy = S.top + S.height / 2;
+
+  const fits = {
+    bottom: S.bottom + gap + ph + margin <= vh,
+    top: S.top - gap - ph - margin >= 0,
+    right: S.right + gap + pw + margin <= vw,
+    left: S.left - gap - pw - margin >= 0,
+  };
+  const order = [];
+  if (preferred) order.push(preferred);
+  for (const p of ["bottom", "top", "right", "left"]) {
+    if (!order.includes(p)) order.push(p);
+  }
+  let place = order.find(p => fits[p]);
+  if (!place) place = (vh - S.bottom >= S.top) ? "bottom" : "top";
+
+  let cardX, cardY;
+  if (place === "bottom" || place === "top") {
+    cardY = place === "bottom"
+      ? clamp(S.bottom + gap, margin, vh - ph - margin)
+      : clamp(S.top - gap - ph, margin, vh - ph - margin);
+    if (S.width < 120 && S.cx > vw * 0.55) {
+      cardX = clamp(S.left - pw - 22, margin, vw - pw - margin);
+    } else if (S.width > pw + 40) {
+      cardX = clamp(S.right - pw, margin, vw - pw - margin);
+    } else {
+      cardX = clamp(S.cx - pw / 2, margin, vw - pw - margin);
+    }
+  } else if (place === "right") {
+    cardX = clamp(S.right + gap, margin, vw - pw - margin);
+    cardY = clamp(S.cy - ph / 2, margin, vh - ph - margin);
+  } else {
+    cardX = clamp(S.left - gap - pw, margin, vw - pw - margin);
+    cardY = clamp(S.cy - ph / 2, margin, vh - ph - margin);
+  }
+
+  const cardRight = cardX + pw;
+  const cardBottom = cardY + ph;
+  const cardCy = cardY + ph / 2;
+  const isBelow = cardY >= S.bottom - 2;
+  const isAbove = cardBottom <= S.top + 2;
+  const isRight = cardX >= S.right - 2;
+  const isLeft = cardRight <= S.left + 2;
+
+  let elbowD = "";
+  let ax = S.cx, ay = S.bottom, dir = "up";
+
+  if (isBelow || isAbove) {
+    ay = isBelow ? S.bottom : S.top;
+    dir = isBelow ? "up" : "down";
+    const sySide = isBelow ? cardY + Math.min(34, ph * 0.32) : cardBottom - Math.min(34, ph * 0.32);
+    if (cardX - S.left >= 36) {
+      const sx = cardX;
+      ax = clamp(S.left + Math.min(S.width * 0.25, (cardX - S.left) * 0.55), S.left + 16, cardX - 20);
+      const r = Math.min(8, Math.abs(sx - ax) / 2, Math.abs(sySide - ay) / 2);
+      const vSign = ay < sySide ? -1 : 1;
+      elbowD = `M ${sx} ${sySide} L ${ax + r} ${sySide} Q ${ax} ${sySide} ${ax} ${sySide + vSign * r} L ${ax} ${ay}`;
+    } else if (S.right - cardRight >= 24 || S.cx > cardRight + 8) {
+      const sx = cardRight;
+      ax = clamp(S.cx, cardRight + 16, S.right - 6);
+      const r = Math.min(8, Math.abs(ax - sx) / 2, Math.abs(sySide - ay) / 2);
+      const vSign = ay < sySide ? -1 : 1;
+      elbowD = `M ${sx} ${sySide} L ${ax - r} ${sySide} Q ${ax} ${sySide} ${ax} ${sySide + vSign * r} L ${ax} ${ay}`;
+    } else {
+      const sy = isBelow ? cardY : cardBottom;
+      const sx = clamp(cardX + pw * 0.28, cardX + 20, cardRight - 20);
+      ax = clamp(S.cx + (S.width > 120 ? 28 : 0), S.left + 16, S.right - 16);
+      const midY = (sy + ay) / 2;
+      elbowD = `M ${sx} ${sy} L ${sx} ${midY} L ${ax} ${midY} L ${ax} ${ay}`;
+    }
+  } else if (isRight || isLeft) {
+    ax = isRight ? S.right : S.left;
+    ay = clamp(S.cy, S.top + 16, S.bottom - 16);
+    dir = isRight ? "left" : "right";
+    const sx = isRight ? cardX : cardRight;
+    const sy = clamp(cardCy, cardY + 20, cardBottom - 20);
+    const midX = (sx + ax) / 2;
+    elbowD = `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ay} L ${ax} ${ay}`;
+  } else {
+    const sx = cardX;
+    const sy = cardY + Math.min(30, ph * 0.3);
+    ax = clamp(S.left + 20, 12, vw - 12);
+    ay = clamp(S.top + 20, 12, vh - 12);
+    dir = ay < sy ? "up" : "down";
+    elbowD = `M ${sx} ${sy} L ${ax} ${sy} L ${ax} ${ay}`;
+  }
+
+  let tipD = "";
+  const ts = 5, off = 9;
+  if (dir === "up") tipD = `M ${ax - ts} ${ay + off + ts} L ${ax} ${ay + off} L ${ax + ts} ${ay + off + ts}`;
+  else if (dir === "down") tipD = `M ${ax - ts} ${ay - off - ts} L ${ax} ${ay - off} L ${ax + ts} ${ay - off - ts}`;
+  else if (dir === "left") tipD = `M ${ax + off + ts} ${ay - ts} L ${ax + off} ${ay} L ${ax + off + ts} ${ay + ts}`;
+  else tipD = `M ${ax - off - ts} ${ay - ts} L ${ax - off} ${ay} L ${ax - off - ts} ${ay + ts}`;
+
+  return { S, cardX, cardY, elbowD, tipD, ax, ay };
+}
+
+function positionTourStep() {
+  if (!tourActive) return;
+  const step = tourStepsQueue[tourIndex];
+  if (!step) return;
+  const el = isTargetVisible(step.targetSelector);
+  if (!el) { showTourStep(tourIndex + 1, 1); return; }
+
+  const card = document.getElementById("tour-card");
+  const pw = card.offsetWidth || 324;
+  const ph = card.offsetHeight || 168;
+  const geo = computeTourGeometry(el.getBoundingClientRect(), pw, ph, step.preferredPlacement);
+
+  card.style.left = Math.round(geo.cardX) + "px";
+  card.style.top = Math.round(geo.cardY) + "px";
+
+  const setRect = (id, x, y, w, h) => {
+    const node = document.getElementById(id);
+    if (!node) return;
+    node.setAttribute("x", String(x));
+    node.setAttribute("y", String(y));
+    node.setAttribute("width", String(Math.max(0, w)));
+    node.setAttribute("height", String(Math.max(0, h)));
+  };
+  setRect("tour-cutout-rect", geo.S.left, geo.S.top, geo.S.width, geo.S.height);
+  setRect("tour-glow-outer", geo.S.left - 2, geo.S.top - 2, geo.S.width + 4, geo.S.height + 4);
+  setRect("tour-glow-inner", geo.S.left, geo.S.top, geo.S.width, geo.S.height);
+
+  document.getElementById("tour-elbow").setAttribute("d", geo.elbowD);
+  document.getElementById("tour-arrow-tip").setAttribute("d", geo.tipD);
+  for (const cid of ["tour-anchor-halo", "tour-anchor-dot"]) {
+    const c = document.getElementById(cid);
+    c.setAttribute("cx", String(geo.ax));
+    c.setAttribute("cy", String(geo.ay));
   }
 }
 
