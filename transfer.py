@@ -88,6 +88,7 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
         "auto_open_received": bool(raw.get("auto_open_received", True)),
         "open_app_mode": open_mode,
         "open_app_path": str(raw.get("open_app_path", "")).strip(),
+        "skipped_version": str(raw.get("skipped_version", "")).strip(),
         "drag_enabled": bool(raw.get("drag_enabled", True)),
         "lang": lang,
     }
@@ -109,6 +110,7 @@ def save_config(config_path: Path, data: dict) -> None:
         "auto_open_received": bool(data.get("auto_open_received", True)),
         "open_app_mode": open_mode,
         "open_app_path": str(data.get("open_app_path", "")).strip(),
+        "skipped_version": str(data.get("skipped_version", "")).strip(),
         "drag_enabled": bool(data.get("drag_enabled", True)),
         "lang": lang,
     }

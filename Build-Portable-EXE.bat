@@ -15,15 +15,14 @@ if not defined PYCMD (
 
 %PYCMD% -m PyInstaller --version >nul 2>&1
 if errorlevel 1 (
-  echo PyInstaller belum terpasang. Jalankan perintah berikut terlebih dahulu:
-  echo   %PYCMD% -m pip install pyinstaller
+  echo PyInstaller belum terpasang. Jalankan: %PYCMD% -m pip install pyinstaller
   pause
   exit /b 1
 )
 
 pushd "%BASE%"
-%PYCMD% -m PyInstaller --onefile --clean --name WirelessUP --add-data "ui.html;." --hidden-import tkinter --hidden-import tkinter.filedialog WirelessUP.py
+%PYCMD% -m PyInstaller --onefile --noconsole --clean --name WirelessUP --add-data "ui.html;." --hidden-import drop_ring --hidden-import drop_ring_gfx --hidden-import tray_win --hidden-import updater WirelessUP.py
 popd
 echo.
-echo Hasil portable: "%BASE%dist\WirelessUP.exe"
+echo Hasil standalone portable: "%BASE%dist\WirelessUP.exe"
 pause

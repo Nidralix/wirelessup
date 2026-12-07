@@ -105,6 +105,7 @@ class TrayIcon:
         on_toggle_auto_push_clip: Callable[[], None] | None = None,
         get_auto_open: Callable[[], bool] | None = None,
         on_toggle_auto_open: Callable[[], None] | None = None,
+        get_update_label: Callable[[], str] | None = None,
     ) -> None:
         self._tooltip = tooltip[:127]
         self._on_open_ui = on_open_ui
@@ -119,6 +120,7 @@ class TrayIcon:
         self._on_toggle_auto_push_clip = on_toggle_auto_push_clip
         self._get_auto_open = get_auto_open
         self._on_toggle_auto_open = on_toggle_auto_open
+        self._get_update_label = get_update_label
         self._hwnd = 0
         self._nid = None
         self._wndproc_ref = None
@@ -271,6 +273,10 @@ class TrayIcon:
         if not hmenu:
             return
         try:
+            upd_lbl = self._get_update_label() if callable(self._get_update_label) else ""
+            if upd_lbl:
+                user32.AppendMenuW(hmenu, MF_STRING, ID_OPEN_UI, upd_lbl)
+                user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
             user32.AppendMenuW(hmenu, MF_STRING, ID_OPEN_UI, "Open Dashboard / QR")
             user32.AppendMenuW(hmenu, MF_STRING, ID_PUSH_CLIP, "Send PC Clipboard / Screenshot")
             user32.AppendMenuW(hmenu, MF_STRING, ID_OPEN_DIR, "Open Incoming Folder")

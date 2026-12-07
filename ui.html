@@ -298,6 +298,7 @@ body {
   <div class="topbar-in">
     <div class="brand">WirelessUP</div>
     <div class="top-right">
+      <button class="btn btn-sm hidden" id="upd-badge" style="border-color:#14532d;color:var(--ok);background:#0f1f17" onclick="document.getElementById('updates-card').scrollIntoView({behavior:'smooth'})">Update</button>
       <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting</span></div>
       <select class="lang-sel" id="lang-sel" onchange="changeLang(this.value)" title="Language">
         <option value="en">EN</option>
@@ -417,6 +418,18 @@ body {
     <div class="crumb" id="breadcrumb"></div>
     <ul class="list" id="file-list"></ul>
   </section>
+
+  <section class="card hidden" id="updates-card">
+    <div class="card-head">
+      <span class="label" data-i18n="upd_lbl">Versions &amp; Updates (PC / Android)</span>
+      <div class="row-acts">
+        <span class="muted" id="upd-cur-lbl" style="font-size:12px">v5.0.0</span>
+        <button class="btn btn-sm" id="upd-check-btn" onclick="checkUpdates(this)" data-i18n="upd_check">Check Updates</button>
+      </div>
+    </div>
+    <div class="muted" id="upd-msg" style="font-size:12px;margin-bottom:8px"></div>
+    <ul class="list" id="upd-list"></ul>
+  </section>
 </main>
 
 <div class="modal hidden" id="preview-modal" onclick="if(event.target===this)closePreview()">
@@ -460,6 +473,9 @@ const I18N = {
     auto_push_lbl: "Auto-sync PC → Phone (Text & Image)", auto_copy_lbl: "Auto-copy incoming from Phone",
     auto_open_lbl: "Auto-open received files", open_explorer: "File Explorer (Highlight file)",
     open_default: "System Default App", open_custom: "Custom App (.exe)", pick_app_btn: "Choose .exe", open_local: "Open",
+    upd_lbl: "Versions & Updates (PC / Android)", upd_check: "Check Updates", upd_update: "Update",
+    upd_rollback: "Rollback", upd_stay: "Stay", upd_push_apk: "Push APK", upd_installed: "Installed",
+    upd_cached: "Offline ready", upd_none: "No releases fetched yet. Click Check Updates.", upd_avail: "Update",
     reload: "Reload", close: "Close", download: "Download", open: "Open", remove: "Remove",
     no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
     clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
@@ -480,6 +496,9 @@ const I18N = {
     auto_push_lbl: "自动同步 电脑 → 手机 (文字与图片)", auto_copy_lbl: "自动写入手机发来的文字/图片到电脑剪贴板",
     auto_open_lbl: "收到文件后自动打开", open_explorer: "资源管理器 (定位文件)",
     open_default: "系统默认应用", open_custom: "自定义程序 (.exe)", pick_app_btn: "选择 .exe", open_local: "打开",
+    upd_lbl: "版本与更新 (电脑 / 安卓)", upd_check: "检查更新", upd_update: "更新",
+    upd_rollback: "回退", upd_stay: "保持当前", upd_push_apk: "推送 APK 到手机", upd_installed: "当前版本",
+    upd_cached: "本地缓存可用", upd_none: "暂无版本记录，点击检查更新。", upd_avail: "可更新",
     reload: "刷新", close: "关闭", download: "下载", open: "打开", remove: "删除",
     no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
     clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
@@ -500,6 +519,9 @@ const I18N = {
     auto_push_lbl: "자동 동기화 PC → 휴대폰 (텍스트/이미지)", auto_copy_lbl: "휴대폰 클립보드(텍스트/이미지) PC 자동 복사",
     auto_open_lbl: "수신 파일 자동 열기", open_explorer: "파일 탐색기 (파일 강조)",
     open_default: "시스템 기본 앱", open_custom: "사용자 지정 앱 (.exe)", pick_app_btn: ".exe 선택", open_local: "열기",
+    upd_lbl: "버전 및 업데이트 (PC / Android)", upd_check: "업데이트 확인", upd_update: "업데이트",
+    upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "휴대폰에 APK 전송", upd_installed: "설치됨",
+    upd_cached: "오프라인 캐시됨", upd_none: "가져온 릴리스 없음. 업데이트 확인을 클릭하세요.", upd_avail: "업데이트",
     reload: "새로고침", close: "닫기", download: "다운로드", open: "열기", remove: "삭제",
     no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
     clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
@@ -520,6 +542,9 @@ const I18N = {
     auto_push_lbl: "Auto-sync Laptop → HP (Teks & Gambar)", auto_copy_lbl: "Auto-salin teks/gambar dari HP ke Laptop",
     auto_open_lbl: "Otomatis buka file masuk", open_explorer: "File Explorer (Sorot file)",
     open_default: "Aplikasi Default Windows", open_custom: "Aplikasi Pilihan (.exe)", pick_app_btn: "Pilih .exe", open_local: "Buka",
+    upd_lbl: "Versi & Pembaruan (PC / Android)", upd_check: "Cek Update", upd_update: "Update",
+    upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK ke HP", upd_installed: "Terpasang",
+    upd_cached: "Siap offline", upd_none: "Belum ada daftar rilis. Klik Cek Update.", upd_avail: "Update",
     reload: "Muat ulang", close: "Tutup", download: "Unduh", open: "Buka", remove: "Hapus",
     no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
     clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
@@ -539,6 +564,7 @@ let cachedInbox = [];
 let cachedClips = [];
 let cachedShelf = [];
 let cachedFiles = [];
+let cachedUpdates = null;
 
 function tr() { return I18N[lang] || I18N.en; }
 
@@ -561,6 +587,7 @@ function applyLanguage() {
   renderShelf(cachedShelf);
   renderFiles(cachedFiles);
   renderOpenAppControls();
+  if (cachedUpdates) renderUpdates(cachedUpdates);
 }
 
 async function changeLang(newLang) {
@@ -614,13 +641,14 @@ async function initApp() {
     showEl("clear-inbox-btn", true);
     showEl("clear-clip-btn", true);
     showEl("laptop-clip-tools", true);
+    showEl("updates-card", true);
   } else {
     showEl("phone-upload-card", true);
   }
   applyLanguage();
   bindClipboardPaste();
   await refreshInfo();
-  await Promise.all([loadInbox(false), loadClipboard(), loadShelf(), loadDir("")]);
+  await Promise.all([loadInbox(false), loadClipboard(), loadShelf(), loadDir(""), IS_LOCAL ? loadUpdates() : Promise.resolve()]);
   connectSSE();
   bindPhoneUpload();
 }
@@ -753,6 +781,112 @@ async function openLocalFile(relPath) {
   });
 }
 
+async function loadUpdates() {
+  try { renderUpdates(await (await fetch("/api/updates")).json()); } catch (_) {}
+}
+
+async function checkUpdates(btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/updates/check", { method: "POST", headers: { "X-Local-Token": LOCAL_TOKEN } });
+    if (res.ok) renderUpdates(await res.json());
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+function renderUpdates(st) {
+  if (!IS_LOCAL || !st) return;
+  cachedUpdates = st;
+  const d = tr();
+  const badge = document.getElementById("upd-badge");
+  if (st.update_available && st.latest_tag) {
+    badge.textContent = `${d.upd_avail} ${st.latest_tag}`;
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+  document.getElementById("upd-cur-lbl").textContent = st.current_tag || ("v" + (st.current_version || ""));
+  const msgEl = document.getElementById("upd-msg");
+  msgEl.textContent = st.last_error ? st.last_error : "";
+  const list = document.getElementById("upd-list");
+  const rels = st.releases || [];
+  if (!rels.length) {
+    list.innerHTML = `<li class="empty">${esc(d.upd_none)}</li>`;
+    return;
+  }
+  list.innerHTML = rels.map(r => {
+    const isCur = r.relation === "current";
+    const isNewer = r.relation === "newer";
+    const subParts = [];
+    if (r.published_at) subParts.push(r.published_at.slice(0, 10));
+    if (r.cached_exe) subParts.push(d.upd_cached);
+    if (r.exe && r.exe.size) subParts.push(fmtSize(r.exe.size));
+    const acts = [];
+    if (isCur) {
+      acts.push(`<span class="badge" style="color:var(--ok)">${esc(d.upd_installed)}</span>`);
+    } else if (r.exe || r.cached_exe) {
+      const btnCls = isNewer ? "btn btn-sm btn-primary" : "btn btn-sm";
+      const lbl = isNewer ? d.upd_update : d.upd_rollback;
+      acts.push(`<button class="${btnCls}" data-tag="${esc(r.tag)}" onclick="applyPcVersion(this.dataset.tag, this)">${esc(lbl)}</button>`);
+      if (isNewer) {
+        acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="stayOnCurrent(this.dataset.tag)">${esc(d.upd_stay)}</button>`);
+      }
+    }
+    if (r.apk) {
+      acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="pushAndroidApk(this.dataset.tag, this)">${esc(d.upd_push_apk)}</button>`);
+    }
+    return `<li class="row">
+      <span class="badge">${esc(r.tag)}</span>
+      <div class="row-info">
+        <div class="row-name">${esc(r.tag)}</div>
+        <div class="row-sub">${esc(subParts.join(" · "))}</div>
+      </div>
+      <div class="row-acts">${acts.join("")}</div>
+    </li>`;
+  }).join("");
+}
+
+async function applyPcVersion(tag, btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "...";
+  try {
+    const res = await fetch("/api/updates/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+      body: JSON.stringify({ tag }),
+    });
+    const data = await res.json();
+    document.getElementById("upd-msg").textContent = data.swapping
+      ? `Switching to ${tag}... restarting WirelessUP`
+      : (data.message || data.error || "Done");
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+async function stayOnCurrent(tag) {
+  const res = await fetch("/api/updates/stay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+    body: JSON.stringify({ version: tag }),
+  });
+  if (res.ok) renderUpdates(await res.json());
+}
+
+async function pushAndroidApk(tag, btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "...";
+  try {
+    const res = await fetch("/api/updates/push-android", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+      body: JSON.stringify({ tag }),
+    });
+    const data = await res.json();
+    document.getElementById("upd-msg").textContent = res.ok ? `Sent ${tag} APK prompt to Phone` : (data.error || "Failed");
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
 function renderQr(url) {
   if (!serverInfo) return;
   activeUrl = url || "";
@@ -809,6 +943,7 @@ function connectSSE() {
   es.addEventListener("shelf", (e) => { try { renderShelf(JSON.parse(e.data).items || []); } catch (_) {} });
   es.addEventListener("config_changed", () => { refreshInfo(); loadDir(""); });
   es.addEventListener("files_changed", () => loadDir(currentPath));
+  es.addEventListener("update_status", (e) => { try { if (IS_LOCAL) renderUpdates(JSON.parse(e.data)); } catch (_) {} });
   es.onerror = () => {
     sseConnected = false;
     pill.classList.remove("live");

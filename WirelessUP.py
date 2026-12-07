@@ -27,6 +27,7 @@ from typing import Callable
 
 import discovery
 import qr_svg
+import updater
 import win_native
 from transfer import (
     DEFAULT_CHUNK_SIZE,
@@ -67,7 +68,7 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "4.2.0"
+VERSION = "5.0.0"
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -115,10 +116,13 @@ class AppState:
     auto_open_received: bool = True
     open_app_mode: str = "explorer"
     open_app_path: str = ""
+    skipped_version: str = ""
     lang: str = "en"
     last_clipboard_seq: int = 0
     last_auto_open_ts: float = 0.0
+    updater: updater.VersionManager | None = None
     on_notify: Callable[[str, str], None] | None = None
+    on_request_exit: Callable[[], None] | None = None
 
     def persist_config(self) -> None:
         save_config(self.config_path, {
@@ -130,6 +134,7 @@ class AppState:
             "auto_open_received": self.auto_open_received,
             "open_app_mode": self.open_app_mode,
             "open_app_path": self.open_app_path,
+            "skipped_version": self.skipped_version,
             "drag_enabled": self.drag_enabled,
             "lang": self.lang,
         })
@@ -486,6 +491,11 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_response({"items": self.state.clipboard.list_items()})
         elif parsed.path == "/api/shelf":
             self._json_response({"items": self.state.shelf.list_items()})
+        elif parsed.path == "/api/updates":
+            self._handle_updates_get()
+        elif parsed.path.startswith("/api/updates/apk/"):
+            tag = urllib.parse.unquote(parsed.path[len("/api/updates/apk/") :])
+            self._handle_updates_apk_download(tag)
         elif parsed.path == "/api/download":
             scope = query.get("scope", ["receive"])[0]
             inline = query.get("inline", ["0"])[0] == "1"
@@ -536,6 +546,14 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._handle_shelf_dispatch(zip_all=True)
         elif parsed.path == "/api/settings":
             self._handle_settings()
+        elif parsed.path == "/api/updates/check":
+            self._handle_updates_check()
+        elif parsed.path == "/api/updates/stay":
+            self._handle_updates_stay()
+        elif parsed.path == "/api/updates/apply":
+            self._handle_updates_apply()
+        elif parsed.path == "/api/updates/push-android":
+            self._handle_updates_push_android()
         else:
             self._json_error(404, "Not found", close=True)
 
@@ -906,6 +924,104 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         )
         self._json_response({"opened": opened, "path": str(target)})
 
+    def _handle_updates_get(self):
+        vm = self.state.updater
+        if vm is None:
+            self._json_error(500, "Updater unavailable")
+            return
+        self._json_response(vm.get_status(skipped_version=self.state.skipped_version))
+
+    def _handle_updates_check(self):
+        cl = int(self.headers.get("Content-Length", "0") or 0)
+        if cl > 0:
+            self.rfile.read(cl)
+        vm = self.state.updater
+        if vm is None:
+            self._json_error(500, "Updater unavailable")
+            return
+        vm.fetch_releases(timeout=8.0)
+        st = vm.get_status(skipped_version=self.state.skipped_version)
+        self.state.events.publish("update_status", st)
+        self._json_response(st)
+
+    def _handle_updates_stay(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        body = self._read_json_body() or {}
+        ver = str(body.get("version", "")).strip()
+        self.state.skipped_version = updater.normalize_tag(ver) if ver else ""
+        self.state.persist_config()
+        st = self.state.updater.get_status(skipped_version=self.state.skipped_version)
+        self.state.events.publish("update_status", st)
+        self._json_response(st)
+
+    def _handle_updates_apply(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        body = self._read_json_body() or {}
+        tag = str(body.get("tag", "")).strip()
+        vm = self.state.updater
+        if not tag or vm is None:
+            self._json_error(400, "Missing release tag")
+            return
+        try:
+            new_exe = vm.download_asset(tag, kind="exe")
+        except Exception as e:
+            self._json_error(400, str(e))
+            return
+        if not getattr(sys, "frozen", False):
+            self._json_response({
+                "ok": True,
+                "swapping": False,
+                "cached_path": str(new_exe),
+                "message": "Downloaded to cache (auto-swap runs in portable EXE mode)",
+            })
+            return
+        vm.cache_current_exe()
+        ok = vm.spawn_windows_swap(new_exe, Path(sys.executable), os.getpid(), ["--tray", "--silent"])
+        self._json_response({"ok": ok, "swapping": ok, "tag": updater.normalize_tag(tag)})
+        if ok and callable(self.state.on_request_exit):
+            threading.Timer(0.35, self.state.on_request_exit).start()
+
+    def _handle_updates_apk_download(self, tag: str):
+        vm = self.state.updater
+        if vm is None:
+            self._json_error(500, "Updater unavailable")
+            return
+        try:
+            apk_path = vm.download_asset(tag, kind="apk")
+        except Exception as e:
+            self._json_error(404, str(e))
+            return
+        self._stream_file(apk_path, head_only=False, inline=False)
+
+    def _handle_updates_push_android(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        body = self._read_json_body() or {}
+        tag = str(body.get("tag", "")).strip()
+        vm = self.state.updater
+        if not tag or vm is None:
+            self._json_error(400, "Missing release tag")
+            return
+        try:
+            apk_path = vm.download_asset(tag, kind="apk")
+        except Exception as e:
+            self._json_error(400, str(e))
+            return
+        norm = updater.normalize_tag(tag)
+        payload = {
+            "tag": norm,
+            "version": norm.lstrip("vV"),
+            "size": apk_path.stat().st_size,
+            "lan_apk_url": f"/api/updates/apk/{urllib.parse.quote(norm)}",
+        }
+        self.state.events.publish("app_update", payload)
+        self._json_response({"ok": True, **payload})
+
     def _stream_file(self, target: Path | None, head_only: bool = False, inline: bool = False):
         if target is None or not target.is_file():
             if head_only:
@@ -1220,8 +1336,10 @@ def create_server(
         auto_open_received=bool(cfg.get("auto_open_received", True)),
         open_app_mode=str(cfg.get("open_app_mode", "explorer")),
         open_app_path=str(cfg.get("open_app_path", "")),
+        skipped_version=str(cfg.get("skipped_version", "")),
         drag_enabled=bool(cfg.get("drag_enabled", True)),
         lang=str(cfg.get("lang", "en")),
+        updater=updater.VersionManager(VERSION),
         ui_html=ui_html_override if ui_html_override is not None else load_ui_html(),
     )
     handler = partial(WirelessUPHandler, state=state)
@@ -1384,6 +1502,14 @@ def _run_tray_mode(server: FastThreadingHTTPServer, state: AppState) -> None:
         server.server_close()
         ring_app.request_quit()
 
+    state.on_request_exit = _quit
+
+    def _update_label() -> str:
+        if state.updater is None:
+            return ""
+        st = state.updater.get_status(skipped_version=state.skipped_version)
+        return f"Update Available ({st['latest_tag']})" if st.get("update_available") else ""
+
     tray = tray_win.TrayIcon(
         tooltip=f"WirelessUP — http://{state.ips[0]}:{state.port}",
         on_open_ui=lambda: webbrowser.open(f"http://127.0.0.1:{state.port}"),
@@ -1398,6 +1524,7 @@ def _run_tray_mode(server: FastThreadingHTTPServer, state: AppState) -> None:
         on_toggle_auto_push_clip=_toggle_auto_clip,
         get_auto_open=lambda: state.auto_open_received,
         on_toggle_auto_open=_toggle_auto_open,
+        get_update_label=_update_label,
     )
     state.on_notify = tray.notify
     tray.start()
@@ -1468,6 +1595,19 @@ def start_server():
     disc.start()
     clip_mon = LaptopClipboardMonitor(state)
     clip_mon.start()
+
+    if state.updater is not None:
+        state.updater.cache_current_exe()
+
+        def _silent_update_check() -> None:
+            try:
+                state.updater.fetch_releases(timeout=6.0)
+                st = state.updater.get_status(skipped_version=state.skipped_version)
+                state.events.publish("update_status", st)
+            except Exception:
+                pass
+
+        threading.Timer(3.0, _silent_update_check).start()
 
     use_tray = args.tray or getattr(sys, "frozen", False)
     try:
