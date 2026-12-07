@@ -1,8 +1,12 @@
-# Compiled binaries (upload dist/WirelessUP.exe to GitHub Releases instead)
+# Compiled binaries (upload dist/WirelessUP.exe & dist/WirelessUP-Android.apk to GitHub Releases instead)
 dist/
 build/
+android-app/build/
 *.spec
 *.exe
+*.apk
+*.idsig
+*.jks
 *.zip
 
 # Personal transfer folders & local runtime state
