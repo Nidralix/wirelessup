@@ -65,10 +65,14 @@ public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newCachedThreadPool();
     private SharedPreferences sp;
     private TextView statusTxt, uploadStatTxt, folderPathTxt, openAppTxt, updStatusTxt;
-    private Button overlayPermBtn, updBadgeBtn;
+    private Button overlayPermBtn, updBadgeBtn, helpBtn;
+    private ScrollView mainScroll;
     private LinearLayout peersBox, inboxBox, clipBox, filesBox, updBox;
+    private LinearLayout discCard, sendCard, inboxCard, clipCard, remCard, updCard;
     private EditText manualIpInput, clipInput;
     private CheckBox autoDlChk, autoOpenChk, autoClipSendChk, autoClipRecvChk;
+    private SpotlightTourOverlay activeTour;
+    private boolean tourChecked = false;
     private String baseUrl = "";
     private String laptopName = "";
     private String lang = "en";
@@ -159,6 +163,54 @@ public final class MainActivity extends Activity {
         m.put("auto_url", new String[]{"Auto-open URLs received from PC", "自动打开电脑发来的链接", "PC에서 받은 URL 자동 열기", "Otomatis buka link dari PC"});
         m.put("mirror_otp", new String[]{"Mirror notifications & OTP → PC", "同步手机通知与验证码到电脑", "알림 및 OTP → PC 미러링", "Mirror notifikasi & kode OTP → PC"});
         m.put("notif_access", new String[]{"Notification Access Settings", "打开通知读取权限设置", "알림 접근 권한 설정", "Buka Izin Akses Notifikasi"});
+        m.put("help_title", new String[]{"Help Center", "帮助中心", "도움말 센터", "Pusat Bantuan"});
+        m.put("tour_full", new String[]{"Full Tour", "完整引导", "전체 투어", "Tur Lengkap"});
+        m.put("tour_new", new String[]{"What's New", "新功能导览", "새 기능", "Fitur Baru"});
+        m.put("close", new String[]{"Close", "关闭", "닫기", "Tutup"});
+        m.put("tour_step", new String[]{"Step", "步骤", "단계", "Langkah"});
+        m.put("tour_skip", new String[]{"Skip tour", "跳过引导", "투어 건너뛰기", "Lewati tur"});
+        m.put("tour_back", new String[]{"Back", "上一步", "이전", "Kembali"});
+        m.put("tour_next", new String[]{"Next", "下一步", "다음", "Lanjut"});
+        m.put("tour_done", new String[]{"Done", "完成", "완료", "Selesai"});
+        m.put("help_body", new String[]{
+            "1. Connect PC:\nTap Scan PC on the same Wi-Fi/Hotspot, or plug in USB with ADB enabled (127.0.0.1:8080).\n\n"
+            + "2. Zero-Open Clipboard:\nSend clipboard without opening the app via Notification 'Send Clipboard', Quick Settings tile, or selecting text -> 'Send to PC'.\n\n"
+            + "3. Auto-Open & Batch:\nMulti-file transfers from PC save into Batch_HHMM folders and open automatically in ZArchiver or your chosen file manager.\n\n"
+            + "4. Versions & Rollback:\nSmall Updates stay silent; Major Updates highlight new features. Tap Update, Stay, or Rollback anytime.\n\n"
+            + "Troubleshooting:\n- Cannot find PC? Check same Wi-Fi and Windows Firewall port 8080.\n- Pairing prompt? Approve 1-click on PC Dashboard or enter the 4-digit PIN.",
+
+            "1. 连接电脑：\n在同一 Wi-Fi/热点点击搜索电脑，或插上 USB 数据线启用 ADB 自动隧道。\n\n"
+            + "2. 免打开应用发送剪贴板：\n可通过常驻通知栏“Send Clipboard”、快捷开关磁贴或选中文本菜单“Send to PC”直接发送。\n\n"
+            + "3. 自动打开与批量目录：\n电脑批量发来的文件自动归入 Batch_HHMM 文件夹，并用 ZArchiver 或你选择的文件管理器自动打开。\n\n"
+            + "4. 版本与回退：\n小版本更新静默不打扰，大版本自动引导新功能。支持一键更新、保持或回退。\n\n"
+            + "常见问题：\n- 找不到电脑？请确认同一网络并放行 Windows 防火墙 8080 端口。\n- 提示配对？在电脑端点击允许或输入 4 位 PIN。",
+
+            "1. PC 연결:\n같은 Wi-Fi/핫스팟에서 PC 검색을 누르거나 USB ADB 케이블을 연결하세요.\n\n"
+            + "2. 앱 열기 없이 클립보드 전송:\n알림창 'Send Clipboard', 빠른 설정 타일, 또는 텍스트 선택 메뉴 'Send to PC'로 즉시 전송합니다.\n\n"
+            + "3. 자동 열기 및 배치 폴더:\nPC에서 여러 파일을 보내면 Batch_HHMM 폴더에 저장되고 ZArchiver 등 선택한 앱으로 열립니다.\n\n"
+            + "4. 버전 및 롤백:\n소규모 업데이트는 조용히 적용되며 메이저 업데이트만 새 기능 투어를 실행합니다.\n\n"
+            + "문제 해결:\n- PC가 보이지 않으면 같은 Wi-Fi와 Windows 방화벽 8080 포트를 확인하세요.",
+
+            "1. Sambung ke PC:\nKetuk Cari Laptop di Wi-Fi/Hotspot yang sama, atau colok kabel USB dengan ADB aktif.\n\n"
+            + "2. Clipboard Tanpa Buka App:\nKirim clipboard langsung lewat tombol 'Send Clipboard' di notifikasi permanen, Quick Tile, atau menu blok teks 'Send to PC'.\n\n"
+            + "3. Buka Otomatis & Folder Batch:\nPengiriman banyak file dari PC otomatis rapi di folder Batch_HHMM dan langsung dibuka dengan ZArchiver atau file manager pilihanmu.\n\n"
+            + "4. Update, Tetap & Rollback:\nUpdate kecil tidak memunculkan tur agar tidak mengganggu; hanya instalasi pertama & Major Update yang otomatis.\n\n"
+            + "Solusi Kendala:\n- PC tidak terdeteksi? Pastikan satu Wi-Fi & port 8080 dibuka di Windows Firewall.\n- Diminta PIN? Klik Izinkan di PC atau masukkan PIN 4 digit."
+        });
+        m.put("ts_net_t", new String[]{"Connect to PC", "连接局域网电脑", "PC에 연결", "Sambung ke Laptop"});
+        m.put("ts_net_d", new String[]{"Tap Scan PC for 1-tap LAN or USB ADB auto-discovery, or enter your PC IP manually.", "点击搜索电脑实现局域网或 USB ADB 一键连接，也可手动输入 IP。", "PC 검색을 눌러 Wi-Fi 또는 USB ADB로 원탭 연결하거나 IP를 직접 입력하세요.", "Ketuk Cari Laptop untuk koneksi 1-tap lewat Wi-Fi atau kabel USB ADB, atau ketik IP manual."});
+        m.put("ts_send_t", new String[]{"Send Multi-File / GB", "高速发送多文件 / 大文件", "다중/대용량 파일 전송", "Kirim Multi-File / GB"});
+        m.put("ts_send_d", new String[]{"Pick one or multiple files to stream to your PC using parallel chunked uploads with resume.", "支持选择多个文件或大文件，多线程分片高速上传并支持断点续传。", "여러 파일이나 대용량 파일을 병렬 청크 업로드와 이어 올리기로 빠르게 전송합니다.", "Pilih satu atau banyak file sekaligus untuk upload paralel super cepat ke PC."});
+        m.put("ts_from_t", new String[]{"Auto-Download & App Picker", "自动接收与打开应用", "자동 다운로드 및 열기 앱", "Auto-Unduh & Pilih App"});
+        m.put("ts_from_d", new String[]{"Files from PC save cleanly (multi-file batches into Batch_HHMM) and auto-open in ZArchiver or your chosen file manager.", "电脑发来的文件会自动下载（多文件归入 Batch_HHMM）并用 ZArchiver 或所选文件管理器打开。", "PC에서 받은 파일이 자동 저장되며 ZArchiver 등 선택한 앱으로 바로 열립니다.", "File dari PC otomatis diunduh (multi-file masuk ke folder Batch_HHMM) dan terbuka di ZArchiver atau file manager pilihanmu."});
+        m.put("ts_clip_t", new String[]{"2-Way Clipboard Without Opening App", "免打开应用双向剪贴板", "앱 없이 양방향 클립보드", "Clipboard 2 Arah Instan"});
+        m.put("ts_clip_d", new String[]{"Sync text & images automatically. Use the persistent notification button or Quick Settings tile anytime.", "文字和图片自动双向同步，无需打开本应用即可通过通知栏按钮或磁贴发送。", "텍스트와 이미지를 자동 동기화하며 알림 버튼이나 빠른 타일로 바로 보낼 수 있습니다.", "Teks dan gambar tersinkron otomatis. Gunakan tombol notifikasi permanen atau Quick Tile kapan saja."});
+        m.put("ts_rem_t", new String[]{"PC Remote, Screenshots & OTP", "电脑遥控、截图与验证码", "PC 리모컨, 스크린샷 및 OTP", "Remote PC, Screenshot & OTP"});
+        m.put("ts_rem_d", new String[]{"Control PC media/volume/lock, auto-beam phone screenshots to PC, and mirror OTP codes straight to PC clipboard.", "控制电脑媒体/音量/锁屏、截屏自动传电脑，并将验证码同步至电脑剪贴板。", "PC 미디어/볼륨/잠금을 제어하고 스크린샷 및 OTP를 PC로 자동 전송합니다.", "Kontrol media/volume/kunci PC, kirim screenshot otomatis, dan mirror kode OTP langsung ke PC."});
+        m.put("ts_upd_t", new String[]{"In-App Updates & Rollback", "应用内更新与回退", "앱 내 업데이트 및 롤백", "Update & Rollback di App"});
+        m.put("ts_upd_d", new String[]{"Every release is tagged MAJOR or SMALL. Update via PC LAN cache or GitHub, Stay, or Rollback with settings backup.", "版本标注 MAJOR / SMALL。支持经电脑局域网或 GitHub 更新、保持或带配置备份回退。", "MAJOR/SMALL 배지와 함께 업데이트, 유지, 설정 백업 기반 롤백을 지원합니다.", "Tiap rilis bertanda MAJOR atau SMALL. Bisa Update lewat LAN PC/GitHub, Tetap, atau Rollback dengan backup otomatis."});
+        m.put("ts_help_t", new String[]{"Help Center & Replay Tour", "帮助中心与重播引导", "도움말 및 투어 다시 보기", "Pusat Bantuan & Ulangi Tur"});
+        m.put("ts_help_d", new String[]{"Tap ? anytime to open usage guides, troubleshooting tips, or replay this spotlight walkthrough.", "随时点击 ? 查看使用指南、排查问题或重新播放引导教程。", "언제든 ? 버튼을 눌러 가이드, 문제 해결 및 투어 다시 보기를 실행하세요.", "Ketuk tombol ? kapan saja untuk melihat panduan pakai, solusi kendala, atau memutar ulang tur ini."});
 
         int idx = 0;
         if ("zh".equals(lang)) idx = 1;
@@ -201,6 +253,19 @@ public final class MainActivity extends Activity {
             startSyncService();
             refreshAll();
         }
+        if (mainScroll != null) {
+            mainScroll.postDelayed(this::maybeAutoStartTour, 320);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (activeTour != null && activeTour.isShowing()) {
+            activeTour.finish(true);
+            activeTour = null;
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -297,6 +362,7 @@ public final class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
+        mainScroll = scroll;
         scroll.setBackgroundColor(C_BG);
 
         LinearLayout root = new LinearLayout(this);
@@ -326,14 +392,22 @@ public final class MainActivity extends Activity {
         ublp.rightMargin = dp(6);
         updBadgeBtn.setLayoutParams(ublp);
         Button langBtn = makeBtn(currentLangLabel(), false, v -> cycleLanguage());
+        LinearLayout.LayoutParams lblp = new LinearLayout.LayoutParams(-2, -2);
+        lblp.rightMargin = dp(6);
+        langBtn.setLayoutParams(lblp);
+        helpBtn = makeBtn("?", false, v -> showHelpDialog());
+        helpBtn.setTextColor(C_OK);
+        helpBtn.setMinWidth(dp(36));
+        helpBtn.setMinimumWidth(dp(36));
         top.addView(brand);
         top.addView(statusTxt);
         top.addView(updBadgeBtn);
         top.addView(langBtn);
+        top.addView(helpBtn);
         root.addView(top);
 
         // 1. Auto-Discovery Card
-        LinearLayout discCard = makeCard(root, t("card_net"));
+        discCard = makeCard(root, t("card_net"));
         peersBox = new LinearLayout(this);
         peersBox.setOrientation(LinearLayout.VERTICAL);
         discCard.addView(peersBox);
@@ -367,7 +441,7 @@ public final class MainActivity extends Activity {
         discCard.addView(manualRow);
 
         // 2. Send to PC
-        LinearLayout sendCard = makeCard(root, t("card_send"));
+        sendCard = makeCard(root, t("card_send"));
         sendCard.addView(makeBtn(t("pick_files"), true, v -> {
             if (baseUrl.isEmpty()) { toast(t("pick_first")); return; }
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -383,7 +457,7 @@ public final class MainActivity extends Activity {
         sendCard.addView(uploadStatTxt);
 
         // 3. From PC (Auto-Download + Auto-Open App Picker)
-        LinearLayout inboxCard = makeCard(root, t("card_from"));
+        inboxCard = makeCard(root, t("card_from"));
         autoDlChk = new CheckBox(this);
         autoDlChk.setText(t("auto_dl"));
         autoDlChk.setTextColor(C_TEXT);
@@ -444,7 +518,7 @@ public final class MainActivity extends Activity {
         inboxCard.addView(inboxBox);
 
         // 4. Two-Way Clipboard (Text & Image + Auto/Manual Toggles)
-        LinearLayout clipCard = makeCard(root, t("card_clip"));
+        clipCard = makeCard(root, t("card_clip"));
 
         autoClipSendChk = new CheckBox(this);
         autoClipSendChk.setText(t("auto_clip_send"));
@@ -507,7 +581,7 @@ public final class MainActivity extends Activity {
         filesCard.addView(filesBox);
 
         // 6. PC Remote & Smart Sync (Media, Volume, Lock, Screen Off, Auto-Beam, URL Handoff, OTP Mirror)
-        LinearLayout remCard = makeCard(root, t("card_remote"));
+        remCard = makeCard(root, t("card_remote"));
         LinearLayout remRow1 = new LinearLayout(this);
         remRow1.setPadding(0, 0, 0, dp(6));
         addRemoteBtn(remRow1, "Prev", "prev");
@@ -564,7 +638,7 @@ public final class MainActivity extends Activity {
         remCard.addView(notifPermBtn);
 
         // 7. Versions & Updates (Dual-source GitHub / Laptop LAN, Stay, Rollback)
-        LinearLayout updCard = makeCard(root, t("card_upd"));
+        updCard = makeCard(root, t("card_upd"));
         LinearLayout updRow = new LinearLayout(this);
         updRow.setGravity(Gravity.CENTER_VERTICAL);
         updRow.setPadding(0, 0, 0, dp(8));
@@ -596,6 +670,71 @@ public final class MainActivity extends Activity {
         root.addView(foot);
 
         setContentView(scroll);
+    }
+
+    private void showHelpDialog() {
+        if (activeTour != null && activeTour.isShowing()) {
+            activeTour.finish(false);
+            activeTour = null;
+        }
+        String ver = UpdateManager.currentVersion(this);
+        new AlertDialog.Builder(this)
+            .setTitle(t("help_title") + "  ·  v" + ver)
+            .setMessage(t("help_body"))
+            .setPositiveButton(t("tour_full"), (d, w) -> startSpotlightTour("onboarding", true))
+            .setNeutralButton(t("tour_new"), (d, w) -> startSpotlightTour("major_update", true))
+            .setNegativeButton(t("close"), null)
+            .show();
+    }
+
+    private void maybeAutoStartTour() {
+        if (tourChecked || isFinishing()) return;
+        tourChecked = true;
+        String trigger = UpdateManager.determineTourTrigger(
+            this,
+            UpdateManager.currentVersion(this),
+            UpdateManager.RELEASE_TYPE
+        );
+        if ("onboarding".equals(trigger) || "major_update".equals(trigger)) {
+            startSpotlightTour(trigger, false);
+        }
+    }
+
+    private void startSpotlightTour(String tourType, boolean manual) {
+        if (activeTour != null && activeTour.isShowing()) {
+            activeTour.finish(false);
+            activeTour = null;
+        }
+        List<SpotlightTourOverlay.TourStep> steps = new ArrayList<>();
+        // Onboarding steps
+        steps.add(new SpotlightTourOverlay.TourStep(discCard, t("ts_net_t"), t("ts_net_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(sendCard, t("ts_send_t"), t("ts_send_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(inboxCard, t("ts_from_t"), t("ts_from_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(clipCard, t("ts_clip_t"), t("ts_clip_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(remCard, t("ts_rem_t"), t("ts_rem_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(updCard, t("ts_upd_t"), t("ts_upd_d"), "onboarding"));
+        steps.add(new SpotlightTourOverlay.TourStep(helpBtn, t("ts_help_t"), t("ts_help_d"), "onboarding"));
+        // Major Update (What's New) steps
+        steps.add(new SpotlightTourOverlay.TourStep(inboxCard, t("ts_from_t"), t("ts_from_d"), "major_update"));
+        steps.add(new SpotlightTourOverlay.TourStep(remCard, t("ts_rem_t"), t("ts_rem_d"), "major_update"));
+        steps.add(new SpotlightTourOverlay.TourStep(updCard, t("ts_upd_t"), t("ts_upd_d"), "major_update"));
+        steps.add(new SpotlightTourOverlay.TourStep(helpBtn, t("ts_help_t"), t("ts_help_d"), "major_update"));
+
+        SpotlightTourOverlay.TourLabels lbls = new SpotlightTourOverlay.TourLabels(
+            t("tour_step"), t("tour_skip"), t("tour_back"), t("tour_next"), t("tour_done")
+        );
+        String ver = UpdateManager.currentVersion(this);
+        activeTour = SpotlightTourOverlay.start(
+            this,
+            mainScroll,
+            steps,
+            tourType,
+            lbls,
+            () -> {
+                activeTour = null;
+                UpdateManager.markTourCompleted(this, ver);
+            }
+        );
     }
 
     private void updateOpenAppLabel() {
@@ -655,9 +794,10 @@ public final class MainActivity extends Activity {
             row.setLayoutParams(lp);
 
             TextView tv = new TextView(this);
+            String typeTag = "major".equalsIgnoreCase(r.releaseType) ? " [MAJOR]" : " [SMALL]";
             String sub = (r.publishedAt.length() >= 10 ? r.publishedAt.substring(0, 10) : "")
                 + (r.apkSize > 0 ? (" · " + fmtSize(r.apkSize)) : "");
-            tv.setText(r.tag + (sub.isEmpty() ? "" : ("\n" + sub)));
+            tv.setText(r.tag + typeTag + (sub.isEmpty() ? "" : ("\n" + sub)));
             tv.setTextColor(C_TEXT);
             tv.setTextSize(13);
             tv.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));

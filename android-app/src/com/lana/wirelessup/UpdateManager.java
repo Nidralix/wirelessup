@@ -29,22 +29,29 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class UpdateManager {
     public static final String REPO = "Nidralix/wirelessup";
+    public static final String RELEASE_TYPE = "small";
     private static final String BACKUP_NAME = "wirelessup_settings_backup.json";
+    private static final Pattern RELEASE_TYPE_PAT = Pattern.compile("release_type\\s*[:=]\\s*(major|small)\\b", Pattern.CASE_INSENSITIVE);
 
     static final class ReleaseInfo {
         final String tag;
         final String version;
+        final String releaseType;
         final String publishedAt;
         final String apkUrl;
         final String lanApkUrl;
         final long apkSize;
 
-        ReleaseInfo(String tag, String version, String publishedAt, String apkUrl, String lanApkUrl, long apkSize) {
+        ReleaseInfo(String tag, String version, String releaseType, String publishedAt, String apkUrl, String lanApkUrl, long apkSize) {
             this.tag = tag;
             this.version = version;
+            this.releaseType = (releaseType != null && !releaseType.isEmpty()) ? releaseType.toLowerCase(Locale.US) : "small";
             this.publishedAt = publishedAt;
             this.apkUrl = apkUrl;
             this.lanApkUrl = lanApkUrl;
@@ -55,10 +62,57 @@ public final class UpdateManager {
     public static String currentVersion(Context ctx) {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "5.0.0";
+            return pi.versionName != null ? pi.versionName : "5.1.0";
         } catch (Exception e) {
-            return "5.0.0";
+            return "5.1.0";
         }
+    }
+
+    public static String extractReleaseType(String body) {
+        if (body == null || body.isEmpty()) return "";
+        Matcher m = RELEASE_TYPE_PAT.matcher(body);
+        return m.find() ? m.group(1).toLowerCase(Locale.US) : "";
+    }
+
+    public static int majorNumber(String ver) {
+        int[] p = parseNums(ver);
+        return p.length > 0 ? p[0] : 0;
+    }
+
+    public static String classifyUpdateType(String currentVer, String targetVer, String body) {
+        String explicit = extractReleaseType(body);
+        if ("major".equals(explicit) || "small".equals(explicit)) return explicit;
+        return majorNumber(targetVer) > majorNumber(currentVer) ? "major" : "small";
+    }
+
+    public static String normalizeTag(String ver) {
+        if (ver == null) return "";
+        String clean = ver.trim().replaceAll("[^A-Za-z0-9._-]", "");
+        if (clean.isEmpty()) return "";
+        return (clean.startsWith("v") || clean.startsWith("V")) ? clean : ("v" + clean);
+    }
+
+    public static String determineTourTrigger(Context ctx, String currentVer, String releaseType) {
+        SharedPreferences sp = ctx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
+        int seenMajor = sp.getInt("last_tour_major_version", 0);
+        String seenTag = normalizeTag(sp.getString("last_tour_tag", ""));
+        if (seenMajor <= 0) return "onboarding";
+        int curMajor = majorNumber(currentVer);
+        String curTag = normalizeTag(currentVer);
+        if (curMajor > seenMajor) return "major_update";
+        if ("major".equalsIgnoreCase(releaseType) && !curTag.isEmpty() && !curTag.equals(seenTag)) {
+            return "major_update";
+        }
+        return "none";
+    }
+
+    public static void markTourCompleted(Context ctx, String currentVer) {
+        SharedPreferences sp = ctx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
+        sp.edit()
+            .putString("last_seen_version", currentVer)
+            .putInt("last_tour_major_version", majorNumber(currentVer))
+            .putString("last_tour_tag", normalizeTag(currentVer))
+            .apply();
     }
 
     public static int compareVersions(String a, String b) {
@@ -103,9 +157,13 @@ public final class UpdateManager {
                         String tag = r.optString("tag", "");
                         if (tag.isEmpty()) continue;
                         String lan = laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8");
+                        String ver = r.optString("version", tag.replaceFirst("^[vV]", ""));
+                        String relType = r.optString("release_type", "");
+                        if (relType.isEmpty()) relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("notes", ""));
                         list.add(new ReleaseInfo(
                             tag,
-                            r.optString("version", tag.replace("v", "")),
+                            ver,
+                            relType,
                             r.optString("published_at", ""),
                             apk.optString("url", ""),
                             lan,
@@ -125,7 +183,7 @@ public final class UpdateManager {
                 conn.setConnectTimeout(7000);
                 conn.setReadTimeout(12000);
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.0");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.1");
                 if (conn.getResponseCode() == 200) {
                     String raw = readStream(conn.getInputStream());
                     JSONArray arr = new JSONArray(raw);
@@ -144,9 +202,12 @@ public final class UpdateManager {
                                 String lan = (laptopBaseUrl != null && !laptopBaseUrl.isEmpty())
                                     ? (laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8"))
                                     : "";
+                                String ver = tag.replaceFirst("^[vV]", "");
+                                String relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("body", ""));
                                 list.add(new ReleaseInfo(
                                     tag,
-                                    tag.replaceFirst("^[vV]", ""),
+                                    ver,
+                                    relType,
                                     r.optString("published_at", ""),
                                     a.optString("browser_download_url", ""),
                                     lan,
@@ -182,7 +243,7 @@ public final class UpdateManager {
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(30000);
                 conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.0");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.1");
                 if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP " + conn.getResponseCode());
                 try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
                      FileOutputStream fos = new FileOutputStream(tmp)) {
@@ -258,6 +319,8 @@ public final class UpdateManager {
             obj.put("auto_push_clip", sp.getBoolean("auto_push_clip", true));
             obj.put("auto_receive_clip", sp.getBoolean("auto_receive_clip", true));
             obj.put("device_token", sp.getString("device_token", ""));
+            obj.put("last_tour_major_version", sp.getInt("last_tour_major_version", 0));
+            obj.put("last_tour_tag", sp.getString("last_tour_tag", ""));
             byte[] raw = obj.toString(2).getBytes(StandardCharsets.UTF_8);
 
             if (Build.VERSION.SDK_INT >= 29) {
@@ -300,6 +363,8 @@ public final class UpdateManager {
                 .putBoolean("auto_push_clip", obj.optBoolean("auto_push_clip", true))
                 .putBoolean("auto_receive_clip", obj.optBoolean("auto_receive_clip", true))
                 .putString("device_token", obj.optString("device_token", ""))
+                .putInt("last_tour_major_version", obj.optInt("last_tour_major_version", 0))
+                .putString("last_tour_tag", obj.optString("last_tour_tag", ""))
                 .apply();
         } catch (Exception ignored) {}
     }
