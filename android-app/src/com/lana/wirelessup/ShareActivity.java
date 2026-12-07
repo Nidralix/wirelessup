@@ -20,6 +20,7 @@ public final class ShareActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences sp = getSharedPreferences("wirelessup", MODE_PRIVATE);
+        ParallelUploader.loadTokenFromPrefs(this);
         String baseUrl = sp.getString("base_url", "");
         if (baseUrl.isEmpty()) {
             Toast.makeText(this, "Sambungkan ke laptop dulu di aplikasi WirelessUP", Toast.LENGTH_LONG).show();

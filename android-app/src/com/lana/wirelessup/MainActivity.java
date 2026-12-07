@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
     private String baseUrl = "";
     private String laptopName = "";
     private String lang = "en";
+    private boolean pairingDialogOpen = false;
     private ClipboardManager clipMgr;
 
     private final BroadcastReceiver stateRx = new StateReceiver(this);
@@ -177,6 +178,7 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         UpdateManager.restoreBackupIfNeeded(this);
         sp = getSharedPreferences("wirelessup", MODE_PRIVATE);
+        ParallelUploader.loadTokenFromPrefs(this);
         baseUrl = sp.getString("base_url", "");
         laptopName = sp.getString("laptop_name", "");
         lang = sp.getString("lang", "en");
@@ -752,7 +754,83 @@ public final class MainActivity extends Activity {
                     renderClips(clips.optJSONArray("items"));
                     renderFiles(list.optJSONArray("files"));
                 });
+            } catch (ParallelUploader.PairingRequiredException pe) {
+                runOnUiThread(() -> startPhonePairingFlow(target));
             } catch (Exception ignored) {}
+        });
+    }
+
+    private void startPhonePairingFlow(String targetUrl) {
+        if (pairingDialogOpen || targetUrl.isEmpty()) return;
+        pairingDialogOpen = true;
+        io.execute(() -> {
+            try {
+                JSONObject req = new JSONObject();
+                req.put("device_name", Build.MANUFACTURER + " " + Build.MODEL);
+                JSONObject res = ParallelUploader.postJson(targetUrl + "/api/pair/request", req);
+                String reqId = res.optString("request_id", "");
+                if (reqId.isEmpty()) { pairingDialogOpen = false; return; }
+
+                runOnUiThread(() -> {
+                    EditText pinInput = new EditText(this);
+                    pinInput.setHint("4-digit PIN");
+                    pinInput.setSingleLine(true);
+                    AlertDialog dlg = new AlertDialog.Builder(this)
+                        .setTitle("Pair with PC")
+                        .setMessage("Click 'Approve' on PC Dashboard or enter the 4-digit PIN shown on PC:")
+                        .setView(pinInput)
+                        .setPositiveButton("Verify PIN", (d, w) -> {
+                            String pin = pinInput.getText().toString().trim();
+                            io.execute(() -> {
+                                try {
+                                    JSONObject vb = new JSONObject();
+                                    vb.put("request_id", reqId);
+                                    vb.put("pin", pin);
+                                    JSONObject vr = ParallelUploader.postJson(targetUrl + "/api/pair/verify", vb);
+                                    String tok = vr.optString("token", "");
+                                    if (!tok.isEmpty()) onPairedToken(tok);
+                                } catch (Exception e) {
+                                    runOnUiThread(() -> { pairingDialogOpen = false; toast("Invalid PIN"); });
+                                }
+                            });
+                        })
+                        .setNegativeButton("Cancel", (d, w) -> pairingDialogOpen = false)
+                        .setOnCancelListener(d -> pairingDialogOpen = false)
+                        .create();
+                    dlg.show();
+
+                    // Poll PC 1-click approval in background
+                    io.execute(() -> {
+                        for (int i = 0; i < 60 && pairingDialogOpen; i++) {
+                            try { Thread.sleep(1500); } catch (InterruptedException e) { break; }
+                            try {
+                                JSONObject st = ParallelUploader.getJson(targetUrl + "/api/pair/status?id=" + URLEncoder.encode(reqId, "UTF-8"));
+                                if (st.optBoolean("paired") && !st.optString("token", "").isEmpty()) {
+                                    String tok = st.getString("token");
+                                    runOnUiThread(() -> {
+                                        if (dlg.isShowing()) dlg.dismiss();
+                                        onPairedToken(tok);
+                                    });
+                                    return;
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                });
+            } catch (Exception e) {
+                pairingDialogOpen = false;
+            }
+        });
+    }
+
+    private void onPairedToken(String tok) {
+        sp.edit().putString("device_token", tok).apply();
+        ParallelUploader.setDeviceToken(tok);
+        pairingDialogOpen = false;
+        runOnUiThread(() -> {
+            toast("Paired!");
+            startSyncService();
+            refreshAll();
         });
     }
 

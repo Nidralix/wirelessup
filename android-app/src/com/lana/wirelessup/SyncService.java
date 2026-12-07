@@ -217,11 +217,21 @@ public final class SyncService extends Service {
             HttpURLConnection conn = null;
             String curUrl = baseUrl;
             try {
+                ParallelUploader.loadTokenFromPrefs(this);
                 conn = (HttpURLConnection) new URL(curUrl + "/api/events").openConnection();
                 activeSseConn = conn;
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(35000);
-                if (conn.getResponseCode() != 200) throw new IllegalStateException("SSE HTTP error");
+                String tok = ParallelUploader.getDeviceToken();
+                if (!tok.isEmpty()) conn.setRequestProperty("X-Device-Token", tok);
+                int code = conn.getResponseCode();
+                if (code == 401) {
+                    updateStatus("Pairing required · Open WirelessUP");
+                    broadcastState(false);
+                    try { Thread.sleep(4000); } catch (InterruptedException e) { break; }
+                    continue;
+                }
+                if (code != 200) throw new IllegalStateException("SSE HTTP error");
 
                 updateStatus("Connected · " + laptopName);
                 broadcastState(true);

@@ -19,6 +19,7 @@ public final class ClipboardBridge {
 
     public static void pushCurrentClipboard(Context ctx, boolean silent, Runnable onSuccessUi) {
         Context appCtx = ctx.getApplicationContext();
+        ParallelUploader.loadTokenFromPrefs(appCtx);
         SharedPreferences sp = appCtx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
         String baseUrl = sp.getString("base_url", "");
         if (baseUrl.isEmpty()) {
@@ -100,6 +101,7 @@ public final class ClipboardBridge {
 
     public static void applyLaptopText(Context ctx, String clipId, String text) {
         Context appCtx = ctx.getApplicationContext();
+        ParallelUploader.loadTokenFromPrefs(appCtx);
         SharedPreferences sp = appCtx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = sp.edit();
         if (clipId != null && !clipId.isEmpty()) {
@@ -116,6 +118,7 @@ public final class ClipboardBridge {
 
     public static void applyLaptopImage(Context ctx, String clipId, Uri savedUri) {
         Context appCtx = ctx.getApplicationContext();
+        ParallelUploader.loadTokenFromPrefs(appCtx);
         SharedPreferences sp = appCtx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = sp.edit();
         if (clipId != null && !clipId.isEmpty()) {
