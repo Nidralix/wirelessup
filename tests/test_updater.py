@@ -1,6 +1,9 @@
 import hashlib
+import socket
+import ssl
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 import sys
@@ -77,6 +80,75 @@ class TestUpdater(unittest.TestCase):
         # Rule 3: Small update (MINOR/PATCH bump with same major) -> strictly none
         self.assertEqual(updater.determine_tour_trigger("5.1.0", 5, "small", "v5.0.0"), "none")
         self.assertEqual(updater.determine_tour_trigger("5.0.2", 5, "auto", "v5.0.0"), "none")
+        # v6.0.0 Major Update from 5.x -> major_update; v6.0.1 Small Update -> strictly none
+        self.assertEqual(updater.determine_tour_trigger("6.0.0", 5, "major", "v5.1.0"), "major_update")
+        self.assertEqual(updater.determine_tour_trigger("6.0.1", 6, "small", "v6.0.0"), "none")
+
+    def test_error_classification_etag_304_and_transient_retry(self):
+        # 1) Human-readable error classification (zero raw urlopen/gaierror leaks)
+        cases = [
+            (urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed")), "offline_dns"),
+            (urllib.error.URLError(TimeoutError("timed out")), "timeout_reset"),
+            (ConnectionResetError(10054, "forcibly closed"), "timeout_reset"),
+            (urllib.error.HTTPError("https://api.github.com", 403, "rate limit exceeded", {}, None), "rate_limit"),
+            (urllib.error.HTTPError("https://api.github.com", 429, "Too Many Requests", {}, None), "rate_limit"),
+            (urllib.error.URLError(ssl.SSLError("CERTIFICATE_VERIFY_FAILED")), "ssl_captive"),
+            (RuntimeError("unexpected socket fail"), "network_error"),
+        ]
+        for exc, expected_code in cases:
+            code, msg = updater.classify_fetch_error(exc)
+            self.assertEqual(code, expected_code, f"Wrong code for {exc!r}")
+            self.assertTrue(len(msg) > 10)
+            for raw_leak in ("urlopen", "11001", "getaddrinfo", "Traceback"):
+                self.assertNotIn(raw_leak.lower(), msg.lower())
+
+        # 2) 1x automatic retry recovers from transient DNS failure
+        raw_rel = [{
+            "tag_name": "v6.0.0", "draft": False, "prerelease": False,
+            "body": "release_type: major", "published_at": "2026-12-07",
+            "assets": [{"name": "WirelessUP.exe", "size": 1000, "browser_download_url": "https://example.test/60.exe"}],
+        }]
+        with tempfile.TemporaryDirectory() as td:
+            vm = updater.VersionManager("5.1.0", Path(td))
+            calls = {"n": 0}
+
+            def flaky_get(url, timeout=8.0, etag=""):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed"))
+                vm._etag = '"etag-v6"'
+                return raw_rel
+
+            with mock.patch.object(vm, "_http_get_json", side_effect=flaky_get):
+                rels = vm.fetch_releases(retry_delay=0.0)
+            self.assertEqual(calls["n"], 2)
+            self.assertEqual([r["tag"] for r in rels], ["v6.0.0"])
+            self.assertEqual(vm.get_status()["last_error_code"], "")
+
+            # 3) Subsequent fetch sends ETag and handles 304 (None) cleanly without clearing releases
+            seen_etags = []
+
+            def not_modified(url, timeout=8.0, etag=""):
+                seen_etags.append(etag)
+                return None
+
+            with mock.patch.object(vm, "_http_get_json", side_effect=not_modified):
+                rels_304 = vm.fetch_releases(retry_delay=0.0)
+            self.assertEqual(seen_etags, ['"etag-v6"'])
+            self.assertEqual([r["tag"] for r in rels_304], ["v6.0.0"])
+            st = vm.get_status()
+            self.assertTrue(st["etag_cached"])
+            self.assertEqual(st["last_error_code"], "")
+
+            # 4) Persistent failure sets structured error code & respects silent flag
+            with mock.patch.object(
+                vm, "_http_get_json", side_effect=urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed"))
+            ):
+                vm.fetch_releases(silent=True, retry_delay=0.0)
+            st_err = vm.get_status()
+            self.assertEqual(st_err["last_error_code"], "offline_dns")
+            self.assertTrue(st_err["last_check_silent"])
+            self.assertNotIn("11001", st_err["last_error"])
 
 
 if __name__ == "__main__":

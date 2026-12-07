@@ -72,8 +72,8 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "5.1.0"
-RELEASE_TYPE = "small"
+VERSION = "6.0.0"
+RELEASE_TYPE = "major"
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -1101,7 +1101,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if vm is None:
             self._json_error(500, "Updater unavailable")
             return
-        vm.fetch_releases(timeout=8.0)
+        vm.fetch_releases(timeout=8.0, silent=False)
         st = vm.get_status(skipped_version=self.state.skipped_version)
         self.state.events.publish("update_status", st)
         self._json_response(st)
@@ -1947,7 +1947,7 @@ def start_server():
 
         def _silent_update_check() -> None:
             try:
-                state.updater.fetch_releases(timeout=6.0)
+                state.updater.fetch_releases(timeout=6.0, silent=True)
                 st = state.updater.get_status(skipped_version=state.skipped_version)
                 state.events.publish("update_status", st)
             except Exception:

@@ -558,9 +558,10 @@ class TestWirelessUPServer(unittest.TestCase):
             # Fresh install config -> auto_tour == "onboarding"
             conn.request("GET", "/api/info")
             info1 = json.loads(conn.getresponse().read())
+            self.assertEqual(info1["version"], "6.0.0")
             self.assertEqual(info1["auto_tour"], "onboarding")
             self.assertEqual(info1["last_tour_major_version"], 0)
-            self.assertEqual(info1["release_type"], "small")
+            self.assertEqual(info1["release_type"], "major")
 
             # Complete / skip tour -> persisted, anti-loop returns "none"
             conn.request(
@@ -573,7 +574,7 @@ class TestWirelessUPServer(unittest.TestCase):
             body_done = json.loads(r_done.read())
             self.assertEqual(r_done.status, 200)
             self.assertEqual(body_done["auto_tour"], "none")
-            self.assertEqual(body_done["last_tour_major_version"], 5)
+            self.assertEqual(body_done["last_tour_major_version"], 6)
 
             # Subsequent /api/info never re-triggers tour
             conn.request("GET", "/api/info")
@@ -582,7 +583,7 @@ class TestWirelessUPServer(unittest.TestCase):
 
             # Persisted on disk so restart sees Small Update as "none"
             saved_cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
-            self.assertEqual(saved_cfg["last_tour_major_version"], 5)
+            self.assertEqual(saved_cfg["last_tour_major_version"], 6)
             self.assertEqual(saved_cfg["last_seen_version"], WirelessUP.VERSION)
         finally:
             conn.close()

@@ -7,6 +7,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -17,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 REPO_SLUG = "Nidralix/wirelessup"
-USER_AGENT = "WirelessUP-Updater/5.1"
+USER_AGENT = "WirelessUP-Updater/6.0"
 _TAG_SAFE_RE = re.compile(r"[^A-Za-z0-9._-]")
 _VER_NUM_RE = re.compile(r"\d+")
 _RELEASE_TYPE_RE = re.compile(r"release_type\s*[:=]\s*(major|small)\b", re.IGNORECASE)
@@ -104,6 +106,63 @@ def verify_binary_bytes(data: bytes, kind: str, expected_sha256: str = "") -> bo
     return True
 
 
+def classify_fetch_error(exc: Exception) -> tuple[str, str]:
+    """Map raw network/HTTP/SSL exceptions to (semantic_code, plain_language_message)."""
+    reason = getattr(exc, "reason", None)
+    raw_low = f"{type(exc).__name__} {exc} {type(reason).__name__ if reason else ''} {reason or ''}".lower()
+
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (403, 429):
+            return (
+                "rate_limit",
+                "GitHub API rate limit reached. Wait a few minutes before retrying, or use locally cached versions below.",
+            )
+        if exc.code >= 500:
+            return (
+                "timeout_reset",
+                "GitHub Releases is temporarily unavailable. Please retry in a moment.",
+            )
+
+    if isinstance(exc, ssl.SSLError) or isinstance(reason, ssl.SSLError) or any(
+        k in raw_low for k in ("sslerror", "certificate_verify_failed", "wrong_version_number", "handshake")
+    ):
+        return (
+            "ssl_captive",
+            "Secure connection blocked (SSL error or Wi-Fi captive portal). Check your network sign-in and retry.",
+        )
+
+    if isinstance(exc, socket.gaierror) or isinstance(reason, socket.gaierror) or any(
+        k in raw_low for k in ("getaddrinfo", "11001", "name or service", "nodename", "temporary failure in name")
+    ):
+        return (
+            "offline_dns",
+            "Offline or DNS unavailable — cannot reach GitHub right now. Cached local versions remain available for offline rollback.",
+        )
+
+    if isinstance(exc, (TimeoutError, socket.timeout, ConnectionResetError, ConnectionRefusedError)) or isinstance(
+        reason, (TimeoutError, socket.timeout, ConnectionResetError, ConnectionRefusedError)
+    ) or any(k in raw_low for k in ("timed out", "timeout", "10054", "connection reset", "forcibly closed", "refused")):
+        return (
+            "timeout_reset",
+            "Connection to GitHub timed out or was interrupted. Check your internet connection and retry.",
+        )
+
+    return (
+        "network_error",
+        "Unable to reach GitHub Releases right now. Check your connection or use locally cached versions below.",
+    )
+
+
+def _log_updater_error(exc: Exception) -> None:
+    try:
+        log_path = Path(tempfile.gettempdir()) / "wirelessup.log"
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(log_path, "a", encoding="utf-8") as fh:
+            fh.write(f"[{stamp}] updater fetch error: {type(exc).__name__}: {exc}\n")
+    except OSError:
+        pass
+
+
 class VersionManager:
     """Fetches stable GitHub Releases, maintains a 3-version local EXE cache, and relays APKs over LAN."""
 
@@ -117,77 +176,123 @@ class VersionManager:
         self._releases: list[dict] = []
         self._last_checked: int = 0
         self._last_error: str = ""
+        self._last_error_code: str = ""
+        self._last_check_silent: bool = False
+        self._etag: str = ""
 
-    def _http_get_json(self, url: str, timeout: float = 8.0) -> list | dict:
-        req = urllib.request.Request(
-            url,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": USER_AGENT,
-            },
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+    def _http_get_json(self, url: str, timeout: float = 8.0, etag: str = "") -> list | dict | None:
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": USER_AGENT,
+        }
+        if etag:
+            headers["If-None-Match"] = etag
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                new_etag = resp.headers.get("ETag", "")
+                if new_etag:
+                    with self._lock:
+                        self._etag = new_etag
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as he:
+            if he.code == 304:
+                return None
+            raise
 
     def _http_download(self, url: str, timeout: float = 60.0) -> bytes:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read()
 
-    def fetch_releases(self, timeout: float = 8.0) -> list[dict]:
+    def fetch_releases(self, timeout: float = 8.0, silent: bool = False, retry_delay: float = 1.0) -> list[dict]:
         url = f"https://api.github.com/repos/{self.repo}/releases?per_page=15"
-        try:
-            raw = self._http_get_json(url, timeout=timeout)
-            if not isinstance(raw, list):
-                raw = []
-            parsed: list[dict] = []
-            for item in raw:
-                if not isinstance(item, dict):
+        with self._lock:
+            cur_etag = self._etag
+
+        last_exc: Exception | None = None
+        raw: list | dict | None = None
+        not_modified = False
+        for attempt in range(2):
+            try:
+                raw = self._http_get_json(url, timeout=timeout, etag=cur_etag)
+                not_modified = raw is None
+                last_exc = None
+                break
+            except Exception as e:
+                last_exc = e
+                code, _ = classify_fetch_error(e)
+                if attempt == 0 and code in ("offline_dns", "timeout_reset"):
+                    if retry_delay > 0:
+                        time.sleep(retry_delay)
                     continue
-                if item.get("draft") or item.get("prerelease"):
-                    continue
-                tag = normalize_tag(item.get("tag_name", ""))
-                if not tag:
-                    continue
-                body = str(item.get("body") or "")
-                exe_asset = None
-                apk_asset = None
-                for a in item.get("assets") or []:
-                    name = str(a.get("name") or "")
-                    low = name.lower()
-                    if low.endswith(".exe") and exe_asset is None:
-                        exe_asset = {
-                            "name": name,
-                            "size": int(a.get("size") or 0),
-                            "url": str(a.get("browser_download_url") or ""),
-                            "sha256": extract_expected_sha256(body, name),
-                        }
-                    elif low.endswith(".apk") and apk_asset is None:
-                        apk_asset = {
-                            "name": name,
-                            "size": int(a.get("size") or 0),
-                            "url": str(a.get("browser_download_url") or ""),
-                            "sha256": extract_expected_sha256(body, name),
-                        }
-                parsed.append({
-                    "tag": tag,
-                    "version": tag.lstrip("vV"),
-                    "release_type": classify_update_type(self.current_version, tag, body),
-                    "published_at": str(item.get("published_at") or ""),
-                    "notes": body[:800],
-                    "exe": exe_asset,
-                    "apk": apk_asset,
-                })
-            parsed.sort(key=lambda r: parse_version(r["tag"]), reverse=True)
+                break
+
+        if last_exc is not None:
+            _log_updater_error(last_exc)
+            code, msg = classify_fetch_error(last_exc)
             with self._lock:
-                self._releases = parsed
+                self._last_error_code = code
+                self._last_error = msg
+                self._last_check_silent = bool(silent)
+                return list(self._releases)
+
+        if not_modified:
+            with self._lock:
                 self._last_checked = int(time.time())
                 self._last_error = ""
-            return parsed
-        except Exception as e:
-            with self._lock:
-                self._last_error = str(e)
-            return list(self._releases)
+                self._last_error_code = ""
+                self._last_check_silent = bool(silent)
+                return list(self._releases)
+
+        if not isinstance(raw, list):
+            raw = []
+        parsed: list[dict] = []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            if item.get("draft") or item.get("prerelease"):
+                continue
+            tag = normalize_tag(item.get("tag_name", ""))
+            if not tag:
+                continue
+            body = str(item.get("body") or "")
+            exe_asset = None
+            apk_asset = None
+            for a in item.get("assets") or []:
+                name = str(a.get("name") or "")
+                low = name.lower()
+                if low.endswith(".exe") and exe_asset is None:
+                    exe_asset = {
+                        "name": name,
+                        "size": int(a.get("size") or 0),
+                        "url": str(a.get("browser_download_url") or ""),
+                        "sha256": extract_expected_sha256(body, name),
+                    }
+                elif low.endswith(".apk") and apk_asset is None:
+                    apk_asset = {
+                        "name": name,
+                        "size": int(a.get("size") or 0),
+                        "url": str(a.get("browser_download_url") or ""),
+                        "sha256": extract_expected_sha256(body, name),
+                    }
+            parsed.append({
+                "tag": tag,
+                "version": tag.lstrip("vV"),
+                "release_type": classify_update_type(self.current_version, tag, body),
+                "published_at": str(item.get("published_at") or ""),
+                "notes": body[:800],
+                "exe": exe_asset,
+                "apk": apk_asset,
+            })
+        parsed.sort(key=lambda r: parse_version(r["tag"]), reverse=True)
+        with self._lock:
+            self._releases = parsed
+            self._last_checked = int(time.time())
+            self._last_error = ""
+            self._last_error_code = ""
+            self._last_check_silent = bool(silent)
+        return parsed
 
     def _exe_cache_path(self, tag: str) -> Path:
         return self.cache_dir / f"WirelessUP-{normalize_tag(tag)}.exe"
@@ -238,6 +343,9 @@ class VersionManager:
             rels = [dict(r) for r in self._releases]
             last_checked = self._last_checked
             last_error = self._last_error
+            last_error_code = self._last_error_code
+            last_check_silent = self._last_check_silent
+            etag_cached = bool(self._etag)
 
         cached_exes = self.list_cached_exes()
         cached_tags = {c["tag"] for c in cached_exes}
@@ -291,6 +399,9 @@ class VersionManager:
             "is_frozen": bool(getattr(sys, "frozen", False)),
             "last_checked": last_checked,
             "last_error": last_error,
+            "last_error_code": last_error_code,
+            "last_check_silent": last_check_silent,
+            "etag_cached": etag_cached,
             "releases": merged,
             "cached_exes": cached_exes,
         }
