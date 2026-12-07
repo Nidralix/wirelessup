@@ -150,9 +150,9 @@ class TestUpdater(unittest.TestCase):
             self.assertTrue(st_err["last_check_silent"])
             self.assertNotIn("11001", st_err["last_error"])
 
-    def test_spawn_windows_swap_avoids_detached_pipe_deadlock_and_sanitizes_env(self):
+    def test_spawn_windows_swap_uses_zero_cmd_finish_swap_and_sanitizes_env(self):
         with tempfile.TemporaryDirectory() as td:
-            src = Path(td) / "new.exe"
+            src = Path(td) / "WirelessUP-v7.0.0.exe"
             dst = Path(td) / "WirelessUP.exe"
             src.write_bytes(b"MZNEW")
             dst.write_bytes(b"MZOLD")
@@ -162,16 +162,17 @@ class TestUpdater(unittest.TestCase):
             def fake_popen(cmd, **kwargs):
                 captured["cmd"] = cmd
                 captured["kwargs"] = kwargs
-                captured["script"] = Path(cmd[2]).read_text(encoding="utf-8")
-                Path(cmd[2]).unlink(missing_ok=True)
                 return mock.Mock()
 
             fake_env = {
-                "PATH": r"C:\Windows\System32;C:\Temp\_MEI12345",
+                "PATH": r"C:\Windows\System32;C:\Users\X\AppData\Local\Temp\_MEI12345;C:\Tools",
                 "_PYI_ARCHIVE_FILE": r"D:\old\WirelessUP.exe",
-                "_MEIPASS2": r"C:\Temp\_MEI12345",
-                "TCL_LIBRARY": r"C:\Temp\_MEI12345\tcl",
-                "TK_LIBRARY": r"C:\Temp\_MEI12345\tk",
+                "_PYI_APPLICATION_HOME_DIR": r"C:\Users\X\AppData\Local\Temp\_MEI12345",
+                "_MEIPASS2": r"C:\Users\X\AppData\Local\Temp\_MEI12345",
+                "PYTHONHOME": r"C:\Users\X\AppData\Local\Temp\_MEI12345",
+                "PYTHONPATH": r"C:\Users\X\AppData\Local\Temp\_MEI12345",
+                "TCL_LIBRARY": r"C:\Users\X\AppData\Local\Temp\_MEI12345\tcl",
+                "TK_LIBRARY": r"C:\Users\X\AppData\Local\Temp\_MEI12345\tk",
                 "SYSTEMROOT": r"C:\Windows",
             }
             with mock.patch.object(updater.sys, "platform", "win32"), \
@@ -180,28 +181,55 @@ class TestUpdater(unittest.TestCase):
                 ok = updater.VersionManager.spawn_windows_swap(src, dst, 24700, ["--tray", "--silent"])
 
             self.assertTrue(ok)
-            script = captured["script"]
-            # Must NEVER use tasklist | find pipe (deadlocks with CREATE_NO_WINDOW/DETACHED)
-            self.assertNotIn("tasklist", script.lower())
-            self.assertNotIn("find ", script.lower())
-            self.assertNotIn("|", script)
-            self.assertIn("ping -n 2 127.0.0.1", script)
-            self.assertIn('copy /Y "%SRC%" "%DST%"', script)
-            self.assertIn('start "" "%DST%"', script)
+            cmd = captured["cmd"]
+            # Must launch new_exe directly with --_finish-swap (ZERO cmd.exe, ZERO .cmd file, ZERO find)
+            self.assertEqual(cmd[0], str(src.resolve()))
+            self.assertEqual(cmd[1], "--_finish-swap")
+            self.assertEqual(cmd[2], str(dst.resolve()))
+            self.assertEqual(cmd[3], "24700")
+            self.assertEqual(cmd[4:], ["--tray", "--silent"])
+            self.assertFalse(any("cmd.exe" in str(c).lower() or str(c).lower().endswith(".cmd") for c in cmd))
 
-            # Must use CREATE_NO_WINDOW (0x08000000) ONLY, NEVER DETACHED_PROCESS (0x00000008)
+            # Must NOT use DETACHED_PROCESS (0x00000008); uses CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
             flags = captured["kwargs"]["creationflags"]
-            self.assertEqual(flags, 0x08000000)
             self.assertEqual(flags & 0x00000008, 0)
+            self.assertTrue(flags & 0x08000000)
 
-            # Must strip PyInstaller _MEI / _PYI env vars so relaunched EXE does not crash
+            # Must set PYINSTALLER_RESET_ENVIRONMENT=1 and strip all PyInstaller/_MEI/Python env vars
             env = captured["kwargs"]["env"]
-            self.assertNotIn("_PYI_ARCHIVE_FILE", env)
-            self.assertNotIn("_MEIPASS2", env)
-            self.assertNotIn("TCL_LIBRARY", env)
-            self.assertNotIn("TK_LIBRARY", env)
+            self.assertEqual(env.get("PYINSTALLER_RESET_ENVIRONMENT"), "1")
+            for bad_k in ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "_MEIPASS2", "PYTHONHOME", "PYTHONPATH", "TCL_LIBRARY", "TK_LIBRARY"):
+                self.assertNotIn(bad_k, env)
             self.assertNotIn("_MEI12345", env.get("PATH", ""))
+            self.assertIn(r"C:\Windows\System32", env.get("PATH", ""))
+            self.assertIn(r"C:\Tools", env.get("PATH", ""))
             self.assertEqual(env.get("SYSTEMROOT"), r"C:\Windows")
+
+    def test_fetch_releases_parses_pc_android_patches_and_urgent_flag(self):
+        self.assertTrue(updater.extract_urgent_flag("release_type: small\nurgent: true\n"))
+        self.assertFalse(updater.extract_urgent_flag("release_type: small\nnormal notes"))
+        raw = [{
+            "tag_name": "v7.0.1", "draft": False, "prerelease": False,
+            "body": "release_type: small\nurgent: true\n" + ("a" * 64) + "  pc-patch-v7.0.1.zip\n" + ("b" * 64) + "  android-patch-v7.0.1.zip\n",
+            "published_at": "2026-12-07",
+            "assets": [
+                {"name": "pc-patch-v7.0.1.zip", "size": 61200, "browser_download_url": "https://example.test/pc-patch.zip"},
+                {"name": "android-patch-v7.0.1.zip", "size": 34500, "browser_download_url": "https://example.test/android-patch.zip"},
+                {"name": "WirelessUP.exe", "size": 11000000, "browser_download_url": "https://example.test/app.exe"},
+                {"name": "WirelessUP-Android.apk", "size": 170000, "browser_download_url": "https://example.test/app.apk"},
+            ],
+        }]
+        with tempfile.TemporaryDirectory() as td:
+            vm = updater.VersionManager("7.0.0", Path(td))
+            with mock.patch.object(vm, "_http_get_json", return_value=raw):
+                rels = vm.fetch_releases(retry_delay=0.0)
+            self.assertEqual(len(rels), 1)
+            r = rels[0]
+            self.assertTrue(r["urgent"])
+            self.assertEqual(r["pc_patch"]["name"], "pc-patch-v7.0.1.zip")
+            self.assertEqual(r["pc_patch"]["sha256"], "a" * 64)
+            self.assertEqual(r["android_patch"]["name"], "android-patch-v7.0.1.zip")
+            self.assertEqual(r["android_patch"]["sha256"], "b" * 64)
 
 
 if __name__ == "__main__":
