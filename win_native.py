@@ -13,9 +13,11 @@ import zlib
 from pathlib import Path
 
 VK_LBUTTON = 0x01
+VK_RBUTTON = 0x02
 VK_CONTROL = 0x11
 VK_ESCAPE = 0x1B
 
+CF_HDROP = 15
 CF_DIB = 8
 CF_UNICODETEXT = 13
 GMEM_MOVEABLE = 0x0002
@@ -77,6 +79,10 @@ if _IS_WIN:
     _user32.GetAncestor.restype = wintypes.HWND
     _user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
     _user32.RegisterClipboardFormatW.restype = wintypes.UINT
+    _user32.GetForegroundWindow.argtypes = []
+    _user32.GetForegroundWindow.restype = wintypes.HWND
+    _user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+    _user32.FindWindowExW.restype = wintypes.HWND
 
 
 def is_file_manager_window(class_name: str, process_name: str = "") -> bool:
@@ -535,3 +541,196 @@ def clamp_square_to_area(cx: int, cy: int, size: int, area: tuple[int, int, int,
     left = max(left_b, min(cx - size // 2, right_b - size))
     top = max(top_b, min(cy - size // 2, bottom_b - size))
     return (left, top)
+
+
+class _COM_GUID(ctypes.Structure):
+    _fields_ = [
+        ("Data1", wintypes.DWORD),
+        ("Data2", wintypes.WORD),
+        ("Data3", wintypes.WORD),
+        ("Data4", ctypes.c_ubyte * 8),
+    ]
+
+    @classmethod
+    def from_str(cls, text: str) -> "_COM_GUID":
+        g = cls()
+        ctypes.WinDLL("ole32").CLSIDFromString(wintypes.LPCWSTR(text), ctypes.byref(g))
+        return g
+
+
+class _COM_VARIANT(ctypes.Structure):
+    _fields_ = [
+        ("vt", wintypes.WORD),
+        ("r1", wintypes.WORD),
+        ("r2", wintypes.WORD),
+        ("r3", wintypes.WORD),
+        ("lVal", ctypes.c_int64),
+        ("pad", ctypes.c_int64),
+    ]
+
+
+class _FORMATETC(ctypes.Structure):
+    _fields_ = [
+        ("cfFormat", wintypes.WORD),
+        ("ptd", ctypes.c_void_p),
+        ("dwAspect", wintypes.DWORD),
+        ("lindex", wintypes.LONG),
+        ("tymed", wintypes.DWORD),
+    ]
+
+
+class _STGMEDIUM(ctypes.Structure):
+    _fields_ = [
+        ("tymed", wintypes.DWORD),
+        ("hGlobal", ctypes.c_void_p),
+        ("pUnkForRelease", ctypes.c_void_p),
+    ]
+
+
+def _com_vfn(ptr: int | ctypes.c_void_p, slot: int, restype, *argtypes):
+    vtbl_ptr = ctypes.cast(ptr, ctypes.POINTER(ctypes.c_void_p))[0]
+    vtbl = ctypes.cast(vtbl_ptr, ctypes.POINTER(ctypes.c_void_p))
+    return ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(vtbl[slot])
+
+
+def extract_cf_hdrop_from_data_object(p_data_obj: int) -> list[Path]:
+    """Read file paths from an OLE/Shell IDataObject (slot 3 = GetData) and release STGMEDIUM."""
+    if not p_data_obj or not _IS_WIN:
+        return []
+    get_data_fn = _com_vfn(
+        p_data_obj, 3, ctypes.c_long, ctypes.POINTER(_FORMATETC), ctypes.POINTER(_STGMEDIUM)
+    )
+    fmt = _FORMATETC(CF_HDROP, None, 1, -1, 1)
+    med = _STGMEDIUM()
+    if get_data_fn(p_data_obj, ctypes.byref(fmt), ctypes.byref(med)) != 0 or not med.hGlobal:
+        return []
+
+    ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+    ole32.ReleaseStgMedium.argtypes = [ctypes.POINTER(_STGMEDIUM)]
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.DragQueryFileW.argtypes = [wintypes.HANDLE, wintypes.UINT, wintypes.LPWSTR, wintypes.UINT]
+    shell32.DragQueryFileW.restype = wintypes.UINT
+
+    paths: list[Path] = []
+    try:
+        count = shell32.DragQueryFileW(med.hGlobal, 0xFFFFFFFF, None, 0)
+        for i in range(count):
+            n = shell32.DragQueryFileW(med.hGlobal, i, None, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            shell32.DragQueryFileW(med.hGlobal, i, buf, n + 1)
+            if buf.value:
+                paths.append(Path(buf.value))
+    finally:
+        ole32.ReleaseStgMedium(ctypes.byref(med))
+    return paths
+
+
+def get_active_explorer_selection() -> list[Path]:
+    """Query selected files/folders in active Win10/Win11 Explorer tab or Desktop without touching clipboard."""
+    if not _IS_WIN:
+        return []
+    fg = _user32.GetForegroundWindow()
+    if not fg:
+        return []
+    cls = _class_name_of(fg)
+    if cls not in _FILE_MANAGER_CLASSES:
+        return []
+
+    ole32 = ctypes.WinDLL("ole32")
+    ole32.CoInitialize.argtypes = [ctypes.c_void_p]
+    ole32.CoInitialize.restype = ctypes.c_long
+    ole32.CoUninitialize.argtypes = []
+    ole32.CoCreateInstance.argtypes = [
+        ctypes.POINTER(_COM_GUID), ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(_COM_GUID), ctypes.POINTER(ctypes.c_void_p),
+    ]
+    ole32.CoCreateInstance.restype = ctypes.c_long
+
+    hr_init = ole32.CoInitialize(None)
+    sw = ctypes.c_void_p()
+    try:
+        clsid_sw = _COM_GUID.from_str("{9BA05972-F6A8-11CF-A442-00A0C90A8F39}")
+        iid_sw = _COM_GUID.from_str("{85CB6900-4D95-11CF-960C-0080C7F4EE85}")
+        iid_sp = _COM_GUID.from_str("{6D5140C1-7436-11CE-8034-00AA006009FA}")
+        sid_tlb = _COM_GUID.from_str("{4C96BE40-915C-11CF-99D3-00AA004AE837}")
+        iid_sb = _COM_GUID.from_str("{000214E2-0000-0000-C000-000000000046}")
+        iid_do = _COM_GUID.from_str("{0000010E-0000-0000-C000-000000000046}")
+
+        if ole32.CoCreateInstance(ctypes.byref(clsid_sw), None, 4, ctypes.byref(iid_sw), ctypes.byref(sw)) != 0 or not sw.value:
+            return []
+
+        def _selection_from_disp(disp_ptr: ctypes.c_void_p, want_tab: int, want_root: int) -> list[Path] | None:
+            sp = ctypes.c_void_p()
+            sb = ctypes.c_void_p()
+            sv = ctypes.c_void_p()
+            do = ctypes.c_void_p()
+            try:
+                if _com_vfn(disp_ptr, 0, ctypes.c_long, ctypes.POINTER(_COM_GUID), ctypes.POINTER(ctypes.c_void_p))(
+                    disp_ptr, ctypes.byref(iid_sp), ctypes.byref(sp)
+                ) != 0 or not sp.value:
+                    return None
+                if _com_vfn(sp, 3, ctypes.c_long, ctypes.POINTER(_COM_GUID), ctypes.POINTER(_COM_GUID), ctypes.POINTER(ctypes.c_void_p))(
+                    sp, ctypes.byref(sid_tlb), ctypes.byref(iid_sb), ctypes.byref(sb)
+                ) != 0 or not sb.value:
+                    return None
+                if want_root:
+                    tab_hwnd = wintypes.HWND()
+                    _com_vfn(sb, 3, ctypes.c_long, ctypes.POINTER(wintypes.HWND))(sb, ctypes.byref(tab_hwnd))
+                    if not tab_hwnd.value:
+                        return None
+                    root_hwnd = _user32.GetAncestor(tab_hwnd.value, GA_ROOT) or tab_hwnd.value
+                    if want_tab and tab_hwnd.value != want_tab:
+                        return None
+                    if not want_tab and root_hwnd != want_root:
+                        return None
+                if _com_vfn(sb, 15, ctypes.c_long, ctypes.POINTER(ctypes.c_void_p))(sb, ctypes.byref(sv)) != 0 or not sv.value:
+                    return []
+                if _com_vfn(sv, 15, ctypes.c_long, wintypes.UINT, ctypes.POINTER(_COM_GUID), ctypes.POINTER(ctypes.c_void_p))(
+                    sv, 1, ctypes.byref(iid_do), ctypes.byref(do)
+                ) != 0 or not do.value:
+                    return []
+                return extract_cf_hdrop_from_data_object(do.value)
+            finally:
+                for obj in (do, sv, sb, sp):
+                    if obj.value:
+                        _com_vfn(obj, 2, ctypes.c_ulong)(obj)
+
+        if cls in ("Progman", "WorkerW"):
+            empty = _COM_VARIANT(0, 0, 0, 0, 0, 0)
+            hwnd_out = ctypes.c_long(0)
+            disp = ctypes.c_void_p()
+            hr = _com_vfn(
+                sw, 12, ctypes.c_long,
+                ctypes.POINTER(_COM_VARIANT), ctypes.POINTER(_COM_VARIANT),
+                ctypes.c_int, ctypes.POINTER(ctypes.c_long), ctypes.c_int,
+                ctypes.POINTER(ctypes.c_void_p),
+            )(sw, ctypes.byref(empty), ctypes.byref(empty), 8, ctypes.byref(hwnd_out), 1, ctypes.byref(disp))
+            if hr == 0 and disp.value:
+                try:
+                    return _selection_from_disp(disp, 0, 0) or []
+                finally:
+                    _com_vfn(disp, 2, ctypes.c_ulong)(disp)
+            return []
+
+        active_tab = _user32.FindWindowExW(fg, 0, "ShellTabWindowClass", None)
+        cnt = ctypes.c_long(0)
+        _com_vfn(sw, 7, ctypes.c_long, ctypes.POINTER(ctypes.c_long))(sw, ctypes.byref(cnt))
+        for i in range(cnt.value):
+            disp = ctypes.c_void_p()
+            var = _COM_VARIANT(3, 0, 0, 0, i, 0)
+            if _com_vfn(sw, 8, ctypes.c_long, _COM_VARIANT, ctypes.POINTER(ctypes.c_void_p))(sw, var, ctypes.byref(disp)) != 0 or not disp.value:
+                continue
+            try:
+                res = _selection_from_disp(disp, active_tab, fg)
+                if res is not None:
+                    return res
+            finally:
+                _com_vfn(disp, 2, ctypes.c_ulong)(disp)
+        return []
+    except Exception:
+        return []
+    finally:
+        if sw.value:
+            _com_vfn(sw, 2, ctypes.c_ulong)(sw)
+        if hr_init >= 0:
+            ole32.CoUninitialize()

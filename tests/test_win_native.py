@@ -98,6 +98,12 @@ class TestWinNative(unittest.TestCase):
                 self.assertTrue(ok)
                 popen.assert_called_once_with(["explorer.exe", f"/select,{target.resolve()}"])
 
+    def test_explorer_selection_helpers_exist_and_handle_empty_data_object(self):
+        self.assertEqual(win_native.VK_RBUTTON, 0x02)
+        self.assertEqual(win_native.extract_cf_hdrop_from_data_object(0), [])
+        sel = win_native.get_active_explorer_selection()
+        self.assertIsInstance(sel, list)
+
 
 if __name__ == "__main__":
     unittest.main()
