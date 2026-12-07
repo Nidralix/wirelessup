@@ -406,6 +406,7 @@ body {
       <button class="btn btn-sm" type="button" onclick="pushLaptopClipboard(this)" data-i18n="push_pc_clip">Send PC Clipboard / Screenshot</button>
       <label class="chk"><input type="checkbox" id="auto-push-chk" onchange="toggleSetting('auto_push_clipboard', this.checked)"><span data-i18n="auto_push_lbl">Auto-sync PC → Phone (Text &amp; Image)</span></label>
       <label class="chk"><input type="checkbox" id="auto-copy-chk" onchange="toggleSetting('auto_copy_clipboard', this.checked)"><span data-i18n="auto_copy_lbl">Auto-copy incoming from Phone</span></label>
+      <label class="chk"><input type="checkbox" id="auto-url-chk" onchange="toggleSetting('auto_open_url', this.checked)"><span data-i18n="auto_url_lbl">Auto-open URLs from Phone</span></label>
     </div>
     <ul class="list" id="clip-list"></ul>
   </section>
@@ -451,6 +452,17 @@ body {
       <button class="btn btn-sm btn-danger" onclick="clearHistory()" data-i18n="clear">Clear</button>
     </div>
     <ul class="list" id="history-list"></ul>
+  </section>
+
+  <section class="card hidden" id="pnotif-card">
+    <div class="card-head">
+      <span class="label" data-i18n="pnotif_lbl">Phone Notifications &amp; OTP</span>
+      <div class="row-acts">
+        <label class="chk"><input type="checkbox" id="auto-otp-chk" onchange="toggleSetting('auto_copy_otp', this.checked)"><span data-i18n="auto_otp_lbl">Auto-copy OTP</span></label>
+        <button class="btn btn-sm btn-danger" onclick="clearPhoneNotifs()" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+    <ul class="list" id="pnotif-list"></ul>
   </section>
 </main>
 
@@ -515,6 +527,7 @@ const I18N = {
     req_pair_lbl: "Require PIN / Approve for new devices", usb_tun_lbl: "Auto USB Tunnel (ADB)",
     no_devices: "No trusted devices yet", hist_lbl: "Transfer History (Last 20)", no_history: "No recent transfers",
     resend: "Re-send", pair_title: "Device Pairing Required", pair_hint: "Approve this device on your PC Dashboard or enter the 4-digit PIN shown on PC.", verify: "Verify",
+    auto_url_lbl: "Auto-open URLs from Phone", pnotif_lbl: "Phone Notifications & OTP", auto_otp_lbl: "Auto-copy OTP", no_pnotifs: "No mirrored notifications yet", copy_otp: "Copy OTP",
     reload: "Reload", close: "Close", download: "Download", open: "Open", remove: "Remove",
     no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
     clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
@@ -542,6 +555,7 @@ const I18N = {
     req_pair_lbl: "新设备首次连接需要 PIN / 确认", usb_tun_lbl: "自动 USB 隧道 (ADB)",
     no_devices: "暂无已信任设备", hist_lbl: "传输历史 (最近 20 条)", no_history: "暂无传输记录",
     resend: "重发", pair_title: "需要设备配对", pair_hint: "请在电脑端点击允许，或输入电脑显示的 4 位 PIN 码。", verify: "验证",
+    auto_url_lbl: "收到手机链接后自动打开", pnotif_lbl: "手机通知与验证码 (OTP)", auto_otp_lbl: "自动复制验证码", no_pnotifs: "暂无手机通知", copy_otp: "复制验证码",
     reload: "刷新", close: "关闭", download: "下载", open: "打开", remove: "删除",
     no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
     clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
@@ -569,6 +583,7 @@ const I18N = {
     req_pair_lbl: "새 기기 연결 시 PIN / 승인 필요", usb_tun_lbl: "자동 USB 터널 (ADB)",
     no_devices: "등록된 기기 없음", hist_lbl: "전송 기록 (최근 20건)", no_history: "전송 기록 없음",
     resend: "다시 보내기", pair_title: "기기 페어링 필요", pair_hint: "PC 대시보드에서 승인하거나 PC에 표시된 4자리 PIN을 입력하세요.", verify: "확인",
+    auto_url_lbl: "휴대폰 링크 자동 열기", pnotif_lbl: "휴대폰 알림 및 OTP", auto_otp_lbl: "OTP 자동 복사", no_pnotifs: "미러링된 알림 없음", copy_otp: "OTP 복사",
     reload: "새로고침", close: "닫기", download: "다운로드", open: "열기", remove: "삭제",
     no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
     clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
@@ -596,6 +611,7 @@ const I18N = {
     req_pair_lbl: "Wajib PIN / Izin untuk perangkat baru", usb_tun_lbl: "Auto USB Tunnel (ADB)",
     no_devices: "Belum ada perangkat terpercaya", hist_lbl: "Riwayat Transfer (20 Terakhir)", no_history: "Belum ada riwayat transfer",
     resend: "Kirim ulang", pair_title: "Perlu Pairing Perangkat", pair_hint: "Klik Izinkan di Dashboard PC atau masukkan PIN 4 digit yang muncul di PC.", verify: "Verifikasi",
+    auto_url_lbl: "Otomatis buka link dari HP", pnotif_lbl: "Notifikasi HP & Kode OTP", auto_otp_lbl: "Auto-salin OTP", no_pnotifs: "Belum ada notifikasi dari HP", copy_otp: "Salin OTP",
     reload: "Muat ulang", close: "Tutup", download: "Unduh", open: "Buka", remove: "Hapus",
     no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
     clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
@@ -618,6 +634,7 @@ let cachedFiles = [];
 let cachedUpdates = null;
 let cachedDevices = null;
 let cachedHistory = [];
+let cachedPNotifs = [];
 let DEVICE_TOKEN = localStorage.getItem("wup_dev_tok") || "";
 let activePairReqId = "";
 let pairPollTimer = null;
@@ -657,6 +674,7 @@ function applyLanguage() {
   if (cachedUpdates) renderUpdates(cachedUpdates);
   if (cachedDevices) renderDevices(cachedDevices);
   renderHistory(cachedHistory);
+  renderPhoneNotifs(cachedPNotifs);
 }
 
 async function changeLang(newLang) {
@@ -713,6 +731,7 @@ async function initApp() {
     showEl("updates-card", true);
     showEl("devices-card", true);
     showEl("history-card", true);
+    showEl("pnotif-card", true);
   } else {
     showEl("phone-upload-card", true);
   }
@@ -731,6 +750,7 @@ async function initApp() {
     IS_LOCAL ? loadUpdates() : Promise.resolve(),
     IS_LOCAL ? loadDevices() : Promise.resolve(),
     IS_LOCAL ? loadHistory() : Promise.resolve(),
+    IS_LOCAL ? loadPhoneNotifs() : Promise.resolve(),
   ]);
   connectSSE();
   bindPhoneUpload();
@@ -783,6 +803,8 @@ async function refreshInfo() {
       document.getElementById("share-dir-val").textContent = serverInfo.share_dir || "-";
       document.getElementById("auto-copy-chk").checked = Boolean(serverInfo.auto_copy_clipboard);
       document.getElementById("auto-push-chk").checked = Boolean(serverInfo.auto_push_clipboard);
+      document.getElementById("auto-url-chk").checked = Boolean(serverInfo.auto_open_url);
+      document.getElementById("auto-otp-chk").checked = Boolean(serverInfo.auto_copy_otp);
       document.getElementById("auto-open-chk").checked = Boolean(serverInfo.auto_open_received);
       document.getElementById("req-pair-chk").checked = Boolean(serverInfo.require_pairing);
       document.getElementById("usb-tun-chk").checked = Boolean(serverInfo.usb_tunnel_enabled);
@@ -1115,6 +1137,40 @@ async function clearHistory() {
   if (res.ok) renderHistory([]);
 }
 
+async function loadPhoneNotifs() {
+  try { renderPhoneNotifs((await (await fetch("/api/phone-notif", { headers: authHeaders() })).json()).items || []); } catch (_) {}
+}
+
+function renderPhoneNotifs(items) {
+  if (!IS_LOCAL) return;
+  cachedPNotifs = items || [];
+  const d = tr();
+  const el = document.getElementById("pnotif-list");
+  if (!el) return;
+  if (!cachedPNotifs.length) {
+    el.innerHTML = `<li class="empty">${esc(d.no_pnotifs)}</li>`;
+    return;
+  }
+  el.innerHTML = cachedPNotifs.map(n => {
+    const otpBtn = n.otp
+      ? `<button class="btn btn-sm btn-primary" data-text="${esc(n.otp)}" onclick="copyText(this.dataset.text, this)">${esc(d.copy_otp)} ${esc(n.otp)}</button>`
+      : "";
+    return `<li class="row">
+      <span class="badge">${esc((n.app || "APP").slice(0, 6).toUpperCase())}</span>
+      <div class="row-info">
+        <div class="row-name">${esc(n.title || n.app)}</div>
+        <div class="clip-text" style="font-size:12px;color:var(--muted)">${esc(n.body)}</div>
+      </div>
+      <div class="row-acts">${otpBtn}</div>
+    </li>`;
+  }).join("");
+}
+
+async function clearPhoneNotifs() {
+  const res = await fetch("/api/phone-notif", { method: "DELETE", headers: authHeaders() });
+  if (res.ok) renderPhoneNotifs([]);
+}
+
 function renderQr(url) {
   if (!serverInfo) return;
   activeUrl = url || "";
@@ -1174,6 +1230,7 @@ function connectSSE() {
   es.addEventListener("update_status", (e) => { try { if (IS_LOCAL) renderUpdates(JSON.parse(e.data)); } catch (_) {} });
   es.addEventListener("devices_changed", (e) => { try { if (IS_LOCAL) renderDevices(JSON.parse(e.data)); } catch (_) {} });
   es.addEventListener("history", (e) => { try { if (IS_LOCAL) renderHistory(JSON.parse(e.data).items || []); } catch (_) {} });
+  es.addEventListener("phone_notif", (e) => { try { if (IS_LOCAL) renderPhoneNotifs(JSON.parse(e.data).items || []); } catch (_) {} });
   es.onerror = () => {
     sseConnected = false;
     pill.classList.remove("live");

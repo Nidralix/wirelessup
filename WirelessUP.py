@@ -37,6 +37,7 @@ from transfer import (
     ChunkedUploadManager,
     ClipboardStore,
     EventHub,
+    PhoneNotifStore,
     ShareRegistry,
     ShelfQueue,
     TransferHistory,
@@ -122,9 +123,12 @@ class AppState:
     skipped_version: str = ""
     require_pairing: bool = True
     usb_tunnel_enabled: bool = True
+    auto_open_url: bool = False
+    auto_copy_otp: bool = True
     usb_serials: list[str] | None = None
     devices: TrustedDeviceStore | None = None
     history: TransferHistory | None = None
+    phone_notifs: PhoneNotifStore | None = None
     lang: str = "en"
     last_clipboard_seq: int = 0
     last_auto_open_ts: float = 0.0
@@ -146,6 +150,8 @@ class AppState:
             "require_pairing": self.require_pairing,
             "trusted_devices": self.devices.export_for_config() if self.devices else [],
             "usb_tunnel_enabled": self.usb_tunnel_enabled,
+            "auto_open_url": self.auto_open_url,
+            "auto_copy_otp": self.auto_copy_otp,
             "drag_enabled": self.drag_enabled,
             "lang": self.lang,
         })
@@ -528,6 +534,9 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/history":
             if self._require_remote_auth(query):
                 self._json_response({"items": self.state.history.list_items() if self.state.history else []})
+        elif parsed.path == "/api/phone-notif":
+            if self._require_remote_auth(query):
+                self._json_response({"items": self.state.phone_notifs.list_items() if self.state.phone_notifs else []})
         elif parsed.path == "/api/list":
             if self._require_remote_auth(query):
                 scope = query.get("scope", ["receive"])[0]
@@ -611,6 +620,12 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._handle_shelf_dispatch(zip_all=True)
         elif parsed.path == "/api/history/resend":
             self._handle_history_resend()
+        elif parsed.path == "/api/remote":
+            if self._require_remote_auth(query):
+                self._handle_remote()
+        elif parsed.path == "/api/phone-notif":
+            if self._require_remote_auth(query):
+                self._handle_phone_notif_post()
         elif parsed.path == "/api/settings":
             self._handle_settings()
         elif parsed.path == "/api/updates/check":
@@ -703,6 +718,14 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             items = self.state.history.list_items() if self.state.history else []
             self.state.events.publish("history", {"items": items})
             self._json_response({"items": items})
+        elif parsed.path == "/api/phone-notif":
+            if not self._is_authorized_local():
+                self._json_error(403, "Forbidden", close=True)
+                return
+            if self.state.phone_notifs:
+                self.state.phone_notifs.clear()
+            self.state.events.publish("phone_notif", {"items": []})
+            self._json_response({"items": []})
         else:
             self._json_error(404, "Not found")
 
@@ -742,6 +765,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             "open_app_path": self.state.open_app_path,
             "require_pairing": self.state.require_pairing,
             "usb_tunnel_enabled": self.state.usb_tunnel_enabled,
+            "auto_open_url": self.state.auto_open_url,
+            "auto_copy_otp": self.state.auto_copy_otp,
             "usb_serials": list(self.state.usb_serials or []),
             "detected_apps": win_native.detect_windows_apps(),
             "drag_enabled": self.state.drag_enabled,
@@ -864,6 +889,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if source == "phone" and self.state.auto_copy_clipboard:
             if win_native.clipboard_set_text(item["text"]):
                 self.state.last_clipboard_seq = win_native.get_clipboard_seq()
+        if source == "phone" and item.get("is_url") and self.state.auto_open_url:
+            win_native.open_safe_url(item["text"])
         if source == "phone" and callable(self.state.on_notify):
             self.state.on_notify("Clipboard from Phone", item["text"][:100])
         items = self.state.clipboard.list_items()
@@ -967,6 +994,10 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self.state.require_pairing = bool(body["require_pairing"])
         if "usb_tunnel_enabled" in body:
             self.state.usb_tunnel_enabled = bool(body["usb_tunnel_enabled"])
+        if "auto_open_url" in body:
+            self.state.auto_open_url = bool(body["auto_open_url"])
+        if "auto_copy_otp" in body:
+            self.state.auto_copy_otp = bool(body["auto_copy_otp"])
         if "drag_enabled" in body:
             self.state.drag_enabled = bool(body["drag_enabled"])
         if "lang" in body:
@@ -982,6 +1013,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             "open_app_path": self.state.open_app_path,
             "require_pairing": self.state.require_pairing,
             "usb_tunnel_enabled": self.state.usb_tunnel_enabled,
+            "auto_open_url": self.state.auto_open_url,
+            "auto_copy_otp": self.state.auto_copy_otp,
             "drag_enabled": self.state.drag_enabled,
             "lang": self.state.lang,
         }
@@ -1221,6 +1254,38 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if added:
             self.state.events.publish("inbox", {"items": items})
         self._json_response({"added": added, "items": items})
+
+    def _handle_remote(self):
+        body = self._read_json_body() or {}
+        action = str(body.get("action", "")).strip()
+        ok = win_native.execute_remote_action(action)
+        if not ok:
+            self._json_error(400, f"Unsupported action: {action}")
+            return
+        self._json_response({"ok": True, "action": action})
+
+    def _handle_phone_notif_post(self):
+        body = self._read_json_body() or {}
+        app_name = str(body.get("app", "Phone"))
+        title = str(body.get("title", ""))
+        text = str(body.get("body", ""))
+        if not title.strip() and not text.strip():
+            self._json_error(400, "Empty notification")
+            return
+        if self.state.phone_notifs is None:
+            self.state.phone_notifs = PhoneNotifStore()
+        item = self.state.phone_notifs.add(app_name, title, text)
+        if item["otp"] and self.state.auto_copy_otp:
+            if win_native.clipboard_set_text(item["otp"]):
+                self.state.last_clipboard_seq = win_native.get_clipboard_seq()
+        if callable(self.state.on_notify):
+            if item["otp"]:
+                self.state.on_notify(f"OTP {item['otp']} ({item['app']})", item["body"][:120])
+            else:
+                self.state.on_notify(f"{item['app']}: {item['title']}", item["body"][:120])
+        items = self.state.phone_notifs.list_items()
+        self.state.events.publish("phone_notif", {"items": items})
+        self._json_response({"item": item, "items": items})
 
     def _stream_file(self, target: Path | None, head_only: bool = False, inline: bool = False):
         if target is None or not target.is_file():
@@ -1552,9 +1617,12 @@ def create_server(
         skipped_version=str(cfg.get("skipped_version", "")),
         require_pairing=bool(cfg.get("require_pairing", True)),
         usb_tunnel_enabled=bool(cfg.get("usb_tunnel_enabled", True)),
+        auto_open_url=bool(cfg.get("auto_open_url", False)),
+        auto_copy_otp=bool(cfg.get("auto_copy_otp", True)),
         usb_serials=[],
         devices=TrustedDeviceStore(cfg.get("trusted_devices")),
         history=TransferHistory(max_items=20),
+        phone_notifs=PhoneNotifStore(max_items=15),
         drag_enabled=bool(cfg.get("drag_enabled", True)),
         lang=str(cfg.get("lang", "en")),
         updater=updater.VersionManager(VERSION),

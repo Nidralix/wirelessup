@@ -7,6 +7,7 @@ import json
 import math
 import os
 import queue
+import re
 import secrets
 import threading
 import time
@@ -95,6 +96,8 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
         "require_pairing": bool(raw.get("require_pairing", True)),
         "trusted_devices": trusted_devices,
         "usb_tunnel_enabled": bool(raw.get("usb_tunnel_enabled", True)),
+        "auto_open_url": bool(raw.get("auto_open_url", False)),
+        "auto_copy_otp": bool(raw.get("auto_copy_otp", True)),
         "drag_enabled": bool(raw.get("drag_enabled", True)),
         "lang": lang,
     }
@@ -122,6 +125,8 @@ def save_config(config_path: Path, data: dict) -> None:
         "require_pairing": bool(data.get("require_pairing", True)),
         "trusted_devices": trusted_devices,
         "usb_tunnel_enabled": bool(data.get("usb_tunnel_enabled", True)),
+        "auto_open_url": bool(data.get("auto_open_url", False)),
+        "auto_copy_otp": bool(data.get("auto_copy_otp", True)),
         "drag_enabled": bool(data.get("drag_enabled", True)),
         "lang": lang,
     }
@@ -714,6 +719,59 @@ class TransferHistory:
             before = len(self._items)
             self._items = [it for it in self._items if it["id"] != item_id]
             return len(self._items) != before
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
+
+_OTP_KEYWORD_RE = re.compile(
+    r"(otp|code|kode|verif|pin|passcode|token|auth|login|masuk|sandi|인증|코드|验证码|校验码|动态码)",
+    re.IGNORECASE,
+)
+_OTP_DIGITS_RE = re.compile(r"(?<!\d)(\d{4,8})(?!\d)")
+
+
+def extract_otp_code(title: str, body: str) -> str:
+    """Extract a 4-8 digit OTP code only when notification text includes verification keywords."""
+    combined = f"{title or ''} {body or ''}"
+    if not _OTP_KEYWORD_RE.search(combined):
+        return ""
+    m = _OTP_DIGITS_RE.search(combined)
+    return m.group(1) if m else ""
+
+
+class PhoneNotifStore:
+    """Thread-safe store of recent mirrored phone notifications with extracted OTP codes."""
+
+    def __init__(self, max_items: int = 15) -> None:
+        self._lock = threading.Lock()
+        self._max_items = max_items
+        self._items: list[dict] = []
+
+    def add(self, app: str, title: str, body: str) -> dict:
+        clean_app = (app or "Phone").strip()[:60]
+        clean_title = (title or "").strip()[:120]
+        clean_body = (body or "").strip()[:400]
+        otp = extract_otp_code(clean_title, clean_body)
+        item = {
+            "id": secrets.token_urlsafe(6),
+            "app": clean_app,
+            "title": clean_title,
+            "body": clean_body,
+            "otp": otp,
+            "ts": int(time.time()),
+        }
+        with self._lock:
+            if self._items and self._items[0]["title"] == clean_title and self._items[0]["body"] == clean_body:
+                return dict(self._items[0])
+            self._items.insert(0, item)
+            del self._items[self._max_items :]
+            return dict(item)
+
+    def list_items(self) -> list[dict]:
+        with self._lock:
+            return [dict(it) for it in self._items]
 
     def clear(self) -> None:
         with self._lock:

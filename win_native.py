@@ -9,6 +9,8 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
+import webbrowser
 import zlib
 from pathlib import Path
 
@@ -734,3 +736,55 @@ def get_active_explorer_selection() -> list[Path]:
             _com_vfn(sw, 2, ctypes.c_ulong)(sw)
         if hr_init >= 0:
             ole32.CoUninitialize()
+
+
+_REMOTE_VK_MAP = {
+    "play_pause": 0xB3,  # VK_MEDIA_PLAY_PAUSE
+    "next": 0xB0,        # VK_MEDIA_NEXT_TRACK
+    "prev": 0xB1,        # VK_MEDIA_PREV_TRACK
+    "vol_up": 0xAF,      # VK_VOLUME_UP
+    "vol_down": 0xAE,    # VK_VOLUME_DOWN
+    "vol_mute": 0xAD,    # VK_VOLUME_MUTE
+}
+
+
+def open_safe_url(url: str) -> bool:
+    """Open ONLY http:// or https:// URLs in the default browser."""
+    raw = str(url or "").strip()
+    if not raw or " " in raw:
+        return False
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return False
+    try:
+        return bool(webbrowser.open(raw))
+    except Exception:
+        return False
+
+
+def execute_remote_action(action: str) -> bool:
+    """Execute a safe Win32 remote control action (media, volume, lock, display off)."""
+    act = str(action or "").strip().lower()
+    if not act:
+        return False
+    if act in _REMOTE_VK_MAP:
+        if not _IS_WIN:
+            return True
+        vk = _REMOTE_VK_MAP[act]
+        _user32.keybd_event.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, wintypes.DWORD, ctypes.c_size_t]
+        _user32.keybd_event(vk, 0, 0, 0)
+        _user32.keybd_event(vk, 0, 2, 0)  # KEYEVENTF_KEYUP
+        return True
+    if act == "lock":
+        if not _IS_WIN:
+            return True
+        _user32.LockWorkStation.argtypes = []
+        _user32.LockWorkStation.restype = wintypes.BOOL
+        return bool(_user32.LockWorkStation())
+    if act == "screen_off":
+        if not _IS_WIN:
+            return True
+        _user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        _user32.PostMessageW.restype = wintypes.BOOL
+        return bool(_user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2))
+    return False
