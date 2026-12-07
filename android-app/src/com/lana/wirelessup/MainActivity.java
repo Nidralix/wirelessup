@@ -63,9 +63,9 @@ public final class MainActivity extends Activity {
 
     private final ExecutorService io = Executors.newCachedThreadPool();
     private SharedPreferences sp;
-    private TextView statusTxt, uploadStatTxt, folderPathTxt, openAppTxt;
-    private Button overlayPermBtn;
-    private LinearLayout peersBox, inboxBox, clipBox, filesBox;
+    private TextView statusTxt, uploadStatTxt, folderPathTxt, openAppTxt, updStatusTxt;
+    private Button overlayPermBtn, updBadgeBtn;
+    private LinearLayout peersBox, inboxBox, clipBox, filesBox, updBox;
     private EditText manualIpInput, clipInput;
     private CheckBox autoDlChk, autoOpenChk, autoClipSendChk, autoClipRecvChk;
     private String baseUrl = "";
@@ -144,6 +144,14 @@ public final class MainActivity extends Activity {
         m.put("saved_ok", new String[]{"Saved: ", "已保存: ", "저장됨: ", "Tersimpan: "});
         m.put("done_lbl", new String[]{"Done", "完成", "완료", "Selesai"});
         m.put("fail_lbl", new String[]{"Failed", "失败", "실패", "Gagal"});
+        m.put("card_upd", new String[]{"Versions & Updates", "版本与更新", "버전 및 업데이트", "Versi & Pembaruan"});
+        m.put("upd_check", new String[]{"Check Updates", "检查更新", "업데이트 확인", "Cek Update"});
+        m.put("upd_update", new String[]{"Update", "更新", "업데이트", "Update"});
+        m.put("upd_rollback", new String[]{"Rollback", "回退", "롤백", "Rollback"});
+        m.put("upd_stay", new String[]{"Stay", "保持当前", "유지", "Tetap"});
+        m.put("upd_cur", new String[]{"Installed", "当前版本", "설치됨", "Terpasang"});
+        m.put("upd_none", new String[]{"Tap Check Updates to view stable releases", "点击检查更新查看正式版本", "업데이트 확인을 눌러 릴리스 보기", "Ketuk Cek Update untuk melihat daftar rilis"});
+        m.put("upd_dl", new String[]{"Downloading APK...", "正在下载 APK...", "APK 다운로드 중...", "Mengunduh APK..."});
 
         int idx = 0;
         if ("zh".equals(lang)) idx = 1;
@@ -167,6 +175,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UpdateManager.restoreBackupIfNeeded(this);
         sp = getSharedPreferences("wirelessup", MODE_PRIVATE);
         baseUrl = sp.getString("base_url", "");
         laptopName = sp.getString("laptop_name", "");
@@ -179,6 +188,7 @@ public final class MainActivity extends Activity {
 
         buildUi();
         scanLaptops();
+        checkUpdatesAsync(true);
         if (!baseUrl.isEmpty()) {
             startSyncService();
             refreshAll();
@@ -301,9 +311,16 @@ public final class MainActivity extends Activity {
         statusTxt.setTextColor(baseUrl.isEmpty() ? C_MUTED : C_OK);
         statusTxt.setTextSize(12);
         statusTxt.setPadding(0, 0, dp(8), 0);
+        updBadgeBtn = makeBtn(t("upd_update"), false, v -> checkUpdatesAsync(false));
+        updBadgeBtn.setTextColor(C_OK);
+        updBadgeBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ublp = new LinearLayout.LayoutParams(-2, -2);
+        ublp.rightMargin = dp(6);
+        updBadgeBtn.setLayoutParams(ublp);
         Button langBtn = makeBtn(currentLangLabel(), false, v -> cycleLanguage());
         top.addView(brand);
         top.addView(statusTxt);
+        top.addView(updBadgeBtn);
         top.addView(langBtn);
         root.addView(top);
 
@@ -481,6 +498,29 @@ public final class MainActivity extends Activity {
         filesBox.setOrientation(LinearLayout.VERTICAL);
         filesCard.addView(filesBox);
 
+        // 6. Versions & Updates (Dual-source GitHub / Laptop LAN, Stay, Rollback)
+        LinearLayout updCard = makeCard(root, t("card_upd"));
+        LinearLayout updRow = new LinearLayout(this);
+        updRow.setGravity(Gravity.CENTER_VERTICAL);
+        updRow.setPadding(0, 0, 0, dp(8));
+        updStatusTxt = new TextView(this);
+        updStatusTxt.setText("v" + UpdateManager.currentVersion(this));
+        updStatusTxt.setTextColor(C_MUTED);
+        updStatusTxt.setTextSize(12);
+        updStatusTxt.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        updRow.addView(updStatusTxt);
+        updRow.addView(makeBtn(t("upd_check"), false, v -> checkUpdatesAsync(false)));
+        updCard.addView(updRow);
+
+        updBox = new LinearLayout(this);
+        updBox.setOrientation(LinearLayout.VERTICAL);
+        TextView initUpd = new TextView(this);
+        initUpd.setText(t("upd_none"));
+        initUpd.setTextColor(C_MUTED);
+        initUpd.setTextSize(12);
+        updBox.addView(initUpd);
+        updCard.addView(updBox);
+
         // Watermark footer
         TextView foot = new TextView(this);
         foot.setText("WirelessUP  ·  -Lana Auburnwood");
@@ -502,6 +542,98 @@ public final class MainActivity extends Activity {
     private void updateOverlayButton() {
         if (overlayPermBtn == null) return;
         overlayPermBtn.setVisibility(Settings.canDrawOverlays(this) ? View.GONE : View.VISIBLE);
+    }
+
+    private void checkUpdatesAsync(boolean silent) {
+        if (!silent && updStatusTxt != null) updStatusTxt.setText("...");
+        String target = baseUrl;
+        io.execute(() -> {
+            List<UpdateManager.ReleaseInfo> rels = UpdateManager.fetchReleases(this, target);
+            runOnUiThread(() -> renderUpdateReleases(rels));
+        });
+    }
+
+    private void renderUpdateReleases(List<UpdateManager.ReleaseInfo> rels) {
+        if (updBox == null) return;
+        String curVer = UpdateManager.currentVersion(this);
+        String skipped = sp.getString("skipped_version", "");
+        if (updStatusTxt != null) updStatusTxt.setText("v" + curVer);
+
+        if (!rels.isEmpty()) {
+            UpdateManager.ReleaseInfo latest = rels.get(0);
+            boolean hasNew = UpdateManager.compareVersions(latest.version, curVer) > 0 && !latest.tag.equals(skipped);
+            if (updBadgeBtn != null) {
+                updBadgeBtn.setText(latest.tag);
+                updBadgeBtn.setVisibility(hasNew ? View.VISIBLE : View.GONE);
+            }
+        } else if (updBadgeBtn != null) {
+            updBadgeBtn.setVisibility(View.GONE);
+        }
+
+        updBox.removeAllViews();
+        if (rels.isEmpty()) {
+            TextView tv = new TextView(this);
+            tv.setText(t("upd_none"));
+            tv.setTextColor(C_MUTED);
+            tv.setTextSize(12);
+            updBox.addView(tv);
+            return;
+        }
+        for (UpdateManager.ReleaseInfo r : rels) {
+            int cmp = UpdateManager.compareVersions(r.version, curVer);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(boxBg(C_BG, C_BORDER, 8));
+            row.setPadding(dp(10), dp(8), dp(10), dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = dp(6);
+            row.setLayoutParams(lp);
+
+            TextView tv = new TextView(this);
+            String sub = (r.publishedAt.length() >= 10 ? r.publishedAt.substring(0, 10) : "")
+                + (r.apkSize > 0 ? (" · " + fmtSize(r.apkSize)) : "");
+            tv.setText(r.tag + (sub.isEmpty() ? "" : ("\n" + sub)));
+            tv.setTextColor(C_TEXT);
+            tv.setTextSize(13);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+            row.addView(tv);
+
+            if (cmp == 0) {
+                TextView curLbl = new TextView(this);
+                curLbl.setText(t("upd_cur"));
+                curLbl.setTextColor(C_OK);
+                curLbl.setTextSize(12);
+                row.addView(curLbl);
+            } else {
+                boolean isRollback = cmp < 0;
+                Button actBtn = makeBtn(t(isRollback ? "upd_rollback" : "upd_update"), !isRollback, v -> startApkRelease(r, isRollback));
+                row.addView(actBtn);
+                if (!isRollback) {
+                    Button stayBtn = makeBtn(t("upd_stay"), false, v -> {
+                        sp.edit().putString("skipped_version", r.tag).apply();
+                        if (updBadgeBtn != null) updBadgeBtn.setVisibility(View.GONE);
+                        toast(t("upd_stay") + " · v" + curVer);
+                    });
+                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+                    slp.leftMargin = dp(6);
+                    stayBtn.setLayoutParams(slp);
+                    row.addView(stayBtn);
+                }
+            }
+            updBox.addView(row);
+        }
+    }
+
+    private void startApkRelease(UpdateManager.ReleaseInfo rel, boolean isRollback) {
+        toast(t("upd_dl"));
+        io.execute(() -> {
+            try {
+                java.io.File apk = UpdateManager.downloadApkToCache(this, rel);
+                runOnUiThread(() -> UpdateManager.triggerInstallOrRollback(this, rel, apk, isRollback));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast(t("fail_lbl") + ": " + e.getMessage()));
+            }
+        });
     }
 
     private void showOpenAppPicker() {

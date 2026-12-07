@@ -1,0 +1,346 @@
+package com.lana.wirelessup;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public final class UpdateManager {
+    public static final String REPO = "Nidralix/wirelessup";
+    private static final String BACKUP_NAME = "wirelessup_settings_backup.json";
+
+    static final class ReleaseInfo {
+        final String tag;
+        final String version;
+        final String publishedAt;
+        final String apkUrl;
+        final String lanApkUrl;
+        final long apkSize;
+
+        ReleaseInfo(String tag, String version, String publishedAt, String apkUrl, String lanApkUrl, long apkSize) {
+            this.tag = tag;
+            this.version = version;
+            this.publishedAt = publishedAt;
+            this.apkUrl = apkUrl;
+            this.lanApkUrl = lanApkUrl;
+            this.apkSize = apkSize;
+        }
+    }
+
+    public static String currentVersion(Context ctx) {
+        try {
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "5.0.0";
+        } catch (Exception e) {
+            return "5.0.0";
+        }
+    }
+
+    public static int compareVersions(String a, String b) {
+        int[] pa = parseNums(a);
+        int[] pb = parseNums(b);
+        int n = Math.max(pa.length, pb.length);
+        for (int i = 0; i < n; i++) {
+            int va = i < pa.length ? pa[i] : 0;
+            int vb = i < pb.length ? pb[i] : 0;
+            if (va != vb) return Integer.compare(va, vb);
+        }
+        return 0;
+    }
+
+    private static int[] parseNums(String s) {
+        if (s == null) return new int[]{0};
+        String[] parts = s.replaceAll("[^0-9.]", "").split("\\.");
+        int[] out = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            try { out[i] = Integer.parseInt(parts[i]); } catch (Exception e) { out[i] = 0; }
+        }
+        return out;
+    }
+
+    public static List<ReleaseInfo> fetchReleases(Context ctx, String laptopBaseUrl) {
+        List<ReleaseInfo> list = new ArrayList<>();
+        // 1. Try Laptop LAN cache / relay first if connected (works even when Phone has no internet)
+        if (laptopBaseUrl != null && !laptopBaseUrl.isEmpty()) {
+            try {
+                JSONObject st = ParallelUploader.getJson(laptopBaseUrl + "/api/updates");
+                JSONArray rels = st.optJSONArray("releases");
+                if (rels == null || rels.length() == 0) {
+                    st = ParallelUploader.postJson(laptopBaseUrl + "/api/updates/check", new JSONObject());
+                    rels = st.optJSONArray("releases");
+                }
+                if (rels != null) {
+                    for (int i = 0; i < rels.length(); i++) {
+                        JSONObject r = rels.optJSONObject(i);
+                        if (r == null) continue;
+                        JSONObject apk = r.optJSONObject("apk");
+                        if (apk == null) continue;
+                        String tag = r.optString("tag", "");
+                        if (tag.isEmpty()) continue;
+                        String lan = laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8");
+                        list.add(new ReleaseInfo(
+                            tag,
+                            r.optString("version", tag.replace("v", "")),
+                            r.optString("published_at", ""),
+                            apk.optString("url", ""),
+                            lan,
+                            apk.optLong("size", 0)
+                        ));
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Direct GitHub Stable Releases fallback when offline from laptop or empty
+        if (list.isEmpty()) {
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(
+                    "https://api.github.com/repos/" + REPO + "/releases?per_page=15"
+                ).openConnection();
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(12000);
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.0");
+                if (conn.getResponseCode() == 200) {
+                    String raw = readStream(conn.getInputStream());
+                    JSONArray arr = new JSONArray(raw);
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject r = arr.optJSONObject(i);
+                        if (r == null || r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
+                        String tag = r.optString("tag_name", "");
+                        if (tag.isEmpty()) continue;
+                        JSONArray assets = r.optJSONArray("assets");
+                        if (assets == null) continue;
+                        for (int j = 0; j < assets.length(); j++) {
+                            JSONObject a = assets.optJSONObject(j);
+                            if (a == null) continue;
+                            String name = a.optString("name", "").toLowerCase();
+                            if (name.endsWith(".apk")) {
+                                String lan = (laptopBaseUrl != null && !laptopBaseUrl.isEmpty())
+                                    ? (laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8"))
+                                    : "";
+                                list.add(new ReleaseInfo(
+                                    tag,
+                                    tag.replaceFirst("^[vV]", ""),
+                                    r.optString("published_at", ""),
+                                    a.optString("browser_download_url", ""),
+                                    lan,
+                                    a.optLong("size", 0)
+                                ));
+                                break;
+                            }
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {}
+        }
+
+        Collections.sort(list, (a, b) -> compareVersions(b.version, a.version));
+        return list;
+    }
+
+    public static File downloadApkToCache(Context ctx, ReleaseInfo rel) throws Exception {
+        File dir = new File(ctx.getCacheDir(), "updates");
+        dir.mkdirs();
+        String safeTag = rel.tag.replaceAll("[^A-Za-z0-9._-]", "");
+        File out = new File(dir, "WirelessUP-" + safeTag + ".apk");
+        File tmp = new File(dir, "WirelessUP-" + safeTag + ".apk.tmp");
+
+        Exception lastErr = null;
+        String[] urls = {rel.lanApkUrl, rel.apkUrl};
+        for (String url : urls) {
+            if (url == null || url.isEmpty()) continue;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(30000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.0");
+                if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP " + conn.getResponseCode());
+                try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
+                     FileOutputStream fos = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    boolean checked = false;
+                    while ((n = in.read(buf)) > 0) {
+                        if (!checked) {
+                            if (n < 4 || buf[0] != 'P' || buf[1] != 'K') {
+                                throw new IllegalStateException("Invalid APK magic");
+                            }
+                            checked = true;
+                        }
+                        fos.write(buf, 0, n);
+                    }
+                    fos.flush();
+                }
+                if (out.exists()) out.delete();
+                if (!tmp.renameTo(out)) throw new IllegalStateException("Rename failed");
+                return out;
+            } catch (Exception e) {
+                lastErr = e;
+                tmp.delete();
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        throw lastErr != null ? lastErr : new IllegalStateException("No APK URL available");
+    }
+
+    public static void triggerInstallOrRollback(Activity act, ReleaseInfo rel, File apkFile, boolean isRollback) {
+        if (!isRollback) {
+            if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
+                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName()));
+                act.startActivity(perm);
+                ClipboardBridge.toastMain(act, "Enable 'Allow from this source', then tap Update again");
+                return;
+            }
+            Uri contentUri = ApkFileProvider.uriForFile(apkFile.getName());
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(install);
+            return;
+        }
+
+        // Honest Android Rollback: Android forbids versionCode downgrade in-place.
+        // 1) Save settings backup + rollback APK into Download/WirelessUP/
+        // 2) Prompt clean uninstall -> user opens saved older APK -> settings auto-restore on launch.
+        backupSettingsToDownloads(act);
+        copyApkToDownloads(act, apkFile, "WirelessUP-" + rel.tag + ".apk");
+        new AlertDialog.Builder(act)
+            .setTitle("Rollback to " + rel.tag)
+            .setMessage("Settings backed up and WirelessUP-" + rel.tag + ".apk saved to Download/WirelessUP/.\n\nAndroid requires uninstalling the newer version first, then tapping the saved APK in Download/WirelessUP/. Your settings will restore automatically.")
+            .setPositiveButton("Uninstall current", (d, w) -> {
+                Intent del = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + act.getPackageName()));
+                act.startActivity(del);
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    public static void backupSettingsToDownloads(Context ctx) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
+            JSONObject obj = new JSONObject();
+            obj.put("base_url", sp.getString("base_url", ""));
+            obj.put("laptop_name", sp.getString("laptop_name", ""));
+            obj.put("lang", sp.getString("lang", "en"));
+            obj.put("open_app_pkg", sp.getString("open_app_pkg", FileOpener.MODE_CHOOSER));
+            obj.put("auto_download", sp.getBoolean("auto_download", true));
+            obj.put("auto_open_received", sp.getBoolean("auto_open_received", true));
+            obj.put("auto_push_clip", sp.getBoolean("auto_push_clip", true));
+            obj.put("auto_receive_clip", sp.getBoolean("auto_receive_clip", true));
+            obj.put("device_token", sp.getString("device_token", ""));
+            byte[] raw = obj.toString(2).getBytes(StandardCharsets.UTF_8);
+
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentResolver cr = ctx.getContentResolver();
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, BACKUP_NAME);
+                cv.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/WirelessUP/");
+                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (OutputStream os = cr.openOutputStream(uri, "w")) {
+                        if (os != null) os.write(raw);
+                    }
+                }
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "WirelessUP");
+                dir.mkdirs();
+                try (FileOutputStream fos = new FileOutputStream(new File(dir, BACKUP_NAME))) {
+                    fos.write(raw);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void restoreBackupIfNeeded(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences("wirelessup", Context.MODE_PRIVATE);
+        if (!sp.getString("base_url", "").isEmpty()) return;
+        try {
+            File f = new File(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "WirelessUP"), BACKUP_NAME);
+            if (!f.isFile()) return;
+            String raw = readStream(new FileInputStream(f));
+            JSONObject obj = new JSONObject(raw);
+            sp.edit()
+                .putString("base_url", obj.optString("base_url", ""))
+                .putString("laptop_name", obj.optString("laptop_name", ""))
+                .putString("lang", obj.optString("lang", "en"))
+                .putString("open_app_pkg", obj.optString("open_app_pkg", FileOpener.MODE_CHOOSER))
+                .putBoolean("auto_download", obj.optBoolean("auto_download", true))
+                .putBoolean("auto_open_received", obj.optBoolean("auto_open_received", true))
+                .putBoolean("auto_push_clip", obj.optBoolean("auto_push_clip", true))
+                .putBoolean("auto_receive_clip", obj.optBoolean("auto_receive_clip", true))
+                .putString("device_token", obj.optString("device_token", ""))
+                .apply();
+        } catch (Exception ignored) {}
+    }
+
+    private static void copyApkToDownloads(Context ctx, File src, String outName) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentResolver cr = ctx.getContentResolver();
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, outName);
+                cv.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/WirelessUP/");
+                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (InputStream in = new FileInputStream(src); OutputStream out = cr.openOutputStream(uri, "w")) {
+                        if (out != null) {
+                            byte[] b = new byte[65536];
+                            int n;
+                            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                        }
+                    }
+                }
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "WirelessUP");
+                dir.mkdirs();
+                try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(new File(dir, outName))) {
+                    byte[] b = new byte[65536];
+                    int n;
+                    while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static String readStream(InputStream in) throws Exception {
+        try (InputStream s = in) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = s.read(b)) > 0) bos.write(b, 0, n);
+            return bos.toString("UTF-8");
+        }
+    }
+}

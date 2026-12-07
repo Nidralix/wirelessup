@@ -292,6 +292,12 @@ public final class SyncService extends Service {
                 if (items == null || items.length() == 0) return;
                 handleLaptopClip(curUrl, items.getJSONObject(0));
                 broadcastState(true);
+            } else if ("app_update".equals(ev)) {
+                JSONObject obj = new JSONObject(data);
+                String tag = obj.optString("tag", "");
+                if (!tag.isEmpty()) {
+                    notifyGeneric("WirelessUP Update Ready", "Version " + tag + " pushed from PC — tap to open", null, null, null);
+                }
             }
         } catch (Exception ignored) {}
     }
