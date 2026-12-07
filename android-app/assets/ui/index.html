@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WirelessUP</title>
+<style>
+:root {
+  --bg: #0D0F13;
+  --surface: #14171F;
+  --surface-elev: #1B1F2A;
+  --btn-sec: #1F2430;
+  --btn-sec-hover: #272D3C;
+  --border: rgba(255, 255, 255, 0.07);
+  --hairline: rgba(255, 255, 255, 0.05);
+  --text: #F3F4F6;
+  --muted: #8B93A7;
+  --primary: #F3F4F6;
+  --primary-ink: #0D0F13;
+  --accent: #E5A93C;
+  --accent-bg: rgba(229, 169, 60, 0.14);
+  --accent-bd: rgba(229, 169, 60, 0.36);
+  --ok: #34D399;
+  --ok-bg: rgba(52, 211, 153, 0.10);
+  --danger: #F87171;
+  --sans: "Inter", "Roboto", -apple-system, system-ui, sans-serif;
+  --mono: ui-monospace, "Roboto Mono", monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13.5px; line-height: 1.45; }
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* Sticky Top Bar */
+.topbar {
+  flex-shrink: 0;
+  min-height: 54px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.top-left { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.brand-row { display: flex; align-items: center; gap: 6px; }
+.brand { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
+.ver-pill { font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: var(--surface-elev); border-radius: 4px; padding: 1px 5px; }
+.conn-line { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-dot { width: 6px; height: 6px; border-radius: 50%; background: #4B5563; flex-shrink: 0; }
+.conn-line.live .conn-dot { background: var(--ok); }
+.conn-line.live { color: var(--text); }
+
+.top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.staged-pill {
+  height: 28px;
+  max-width: 158px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon-btn {
+  height: 30px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: var(--btn-sec);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+.icon-btn.accent { color: var(--accent); }
+
+/* Scrollable Tab Viewport */
+.tab-host { flex: 1; min-height: 0; position: relative; }
+.tab-pane { position: absolute; inset: 0; overflow-y: auto; padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 11px; }
+.tab-pane.hidden { display: none !important; }
+
+/* Panels & Collapsible Accordions (Single-Surface, Zero Box-in-Box) */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.panel-pad { padding: 12px 13px; }
+.acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 13px; user-select: none; }
+.acc-head-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.acc-chev { width: 14px; height: 14px; color: var(--muted); transition: transform 0.18s ease-out, color 0.18s ease-out; flex-shrink: 0; }
+.acc:not(.collapsed) .acc-chev { transform: rotate(90deg); color: var(--text); }
+.panel-title { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cnt-badge { font-variant-numeric: tabular-nums; font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--surface-elev); border-radius: 99px; padding: 1px 7px; flex-shrink: 0; }
+.cnt-badge.ok { color: var(--ok); background: var(--ok-bg); }
+.cnt-badge.warn { color: var(--accent); background: var(--accent-bg); }
+.acc-body { padding: 0 13px 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
+.acc.collapsed .acc-body { display: none; }
+
+/* Strict Button Hierarchy */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 7px 12px; border-radius: 8px; border: 1px solid transparent;
+  background: var(--btn-sec); color: var(--text); font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+  white-space: nowrap;
+}
+.btn:active { opacity: 0.82; }
+.btn-primary { background: var(--primary); color: var(--primary-ink); font-weight: 500; }
+.btn-sm { min-height: 30px; padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
+.btn-danger { background: transparent; color: var(--muted); }
+.btn-danger:active { color: var(--danger); background: rgba(248, 113, 113, 0.12); }
+.btn-full { width: 100%; }
+.btn-row { display: flex; gap: 7px; flex-wrap: wrap; }
+.btn-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 7px; }
+.btn-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+
+.input-row { display: flex; gap: 7px; margin-top: 9px; }
+.inp {
+  flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+  font-family: var(--sans); font-size: 12.5px;
+}
+.inp:focus { outline: none; border-color: rgba(255, 255, 255, 0.18); }
+
+.chk-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 12.5px; color: var(--text); }
+.chk-row input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+.muted { font-size: 11.5px; color: var(--muted); }
+
+/* Hairline Lists (Zero Box-in-Box) */
+.list { list-style: none; display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 7px 2px; border-bottom: 1px solid var(--hairline); }
+.row:last-child { border-bottom: none; }
+.row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row-name { font-size: 12.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { padding: 10px 2px; color: var(--muted); font-size: 12px; }
+
+/* 2-Row Spacious Versions List */
+.upd-row { display: flex; flex-direction: column; gap: 7px; padding: 9px 2px; border-bottom: 1px solid var(--hairline); }
+.upd-row:last-child { border-bottom: none; }
+.upd-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.upd-ver-wrap { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.upd-ver { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text); }
+.upd-meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.upd-row-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.badge { font-size: 10px; font-weight: 600; color: var(--muted); background: var(--surface-elev); border-radius: 4px; padding: 2px 6px; }
+.badge-major { color: var(--ok); background: var(--ok-bg); }
+.badge-patch { color: var(--accent); background: var(--accent-bg); }
+
+.upd-err {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 10px; margin-bottom: 8px; border-radius: 8px;
+  border: 1px solid var(--accent-bd); background: var(--accent-bg); color: #FCD34D; font-size: 11.5px;
+}
+
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--hairline); }
+.setting-row:last-child { border-bottom: none; }
+.setting-lbl { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.footer-wm { text-align: center; font-size: 11px; color: #5C6478; padding: 6px 0 4px; }
+
+/* 4-Tab Bottom Navigation */
+.nav-bar {
+  flex-shrink: 0;
+  height: 54px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.nav-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; position: relative; background: transparent; border: none; color: var(--muted);
+  font-family: var(--sans); font-size: 11.5px; font-weight: 500;
+}
+.nav-item.active { color: var(--accent); font-weight: 600; }
+.nav-item.active::before {
+  content: ""; position: absolute; top: 0; width: 28px; height: 2px; border-radius: 99px; background: var(--accent);
+}
+
+/* Help Modal */
+.modal { position: fixed; inset: 0; z-index: 60; background: rgba(6, 8, 12, 0.78); backdrop-filter: blur(2.5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.modal-box { width: 100%; max-width: 420px; max-height: 82vh; background: var(--surface); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-bottom: 1px solid var(--hairline); }
+.modal-body { padding: 13px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.help-card { background: var(--surface-elev); border-radius: 8px; padding: 10px 11px; }
+.help-card-t { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.help-card-d { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* True-Cutout Warm Amber Spotlight Walkthrough */
+.tour-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.tour-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(6, 8, 12, 0.72); backdrop-filter: blur(2.5px); -webkit-backdrop-filter: blur(2.5px); pointer-events: auto; }
+.tour-card {
+  position: fixed; z-index: 92; width: calc(100vw - 28px); max-width: 340px;
+  background: #14171F; border: 1px solid var(--accent-bd); border-radius: 12px; padding: 14px 15px;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.78); pointer-events: auto;
+}
+.tour-svg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 94; pointer-events: none; }
+.tour-ring { fill: none; stroke: #E5A93C; stroke-width: 1.75; }
+.tour-elbow { fill: none; stroke: #E5A93C; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tour-dot-halo { fill: rgba(229, 169, 60, 0.24); }
+.tour-dot-core { fill: #E5A93C; stroke: #0D0F13; stroke-width: 1.5; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.tour-badge { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-bg); border-radius: 99px; padding: 2px 9px; }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); transition: width 0.18s ease; }
+.tour-dot.active { width: 18px; background: var(--accent); }
+.tour-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.tour-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 9px; border-top: 1px solid var(--hairline); }
+.tour-skip { background: transparent; border: none; color: var(--muted); font-size: 12px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="top-left">
+      <div class="brand-row">
+        <span class="brand">WirelessUP</span>
+        <span class="ver-pill" id="top-ver">v7.0.0</span>
+      </div>
+      <div class="conn-line" id="conn-line"><span class="conn-dot"></span><span id="conn-txt">Not connected</span></div>
+    </div>
+    <div class="top-right">
+      <button class="staged-pill hidden" id="chip-staged" type="button" onclick="applyStaged()"></button>
+      <button class="icon-btn" id="lang-btn" type="button" onclick="cycleLang()">EN</button>
+      <button class="icon-btn accent" id="help-btn" type="button" onclick="openHelp()" aria-label="Help">?</button>
+    </div>
+  </header>
+
+  <main class="tab-host">
+    <!-- TAB 0: TRANSFER -->
+    <section class="tab-pane" id="tab-0">
+      <div class="panel acc" id="card-net">
+        <div class="acc-head" onclick="toggleAcc('card-net')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_net">PC on Network</span>
+          </div>
+          <span class="cnt-badge hidden" id="net-badge"></span>
+        </div>
+        <div class="acc-body">
+          <ul class="list" id="peers-list"><li class="empty" data-i18n="scanning">Scanning network for PC...</li></ul>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn btn-sm" type="button" onclick="B.scanLaptops()" data-i18n="scan">Scan PC</button>
+            <button class="btn btn-sm btn-danger" type="button" onclick="B.disconnectLaptop()" data-i18n="disc">Disconnect</button>
+          </div>
+          <div class="input-row">
+            <input class="inp" id="manual-ip" type="text" placeholder="192.168.1.5:8080">
+            <button class="btn btn-primary btn-sm" type="button" onclick="connectManual()" data-i18n="connect">Connect</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel panel-pad" id="card-send">
+        <div class="panel-title" style="margin-bottom:9px" data-i18n="card_send">Send to PC</div>
+        <button class="btn btn-primary btn-full" type="button" onclick="B.pickFiles()" data-i18n="pick_files">Choose files from Phone (multi-file / GB)</button>
+        <div class="muted" id="upload-stat" style="margin-top:8px"></div>
+      </div>
+
+      <div class="panel acc" id="card-from">
+        <div class="acc-head" onclick="toggleAcc('card-from')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_from">From PC</span>
+          </div>
+          <span class="cnt-badge ok" id="inbox-cnt">0</span>
+        </div>
+        <div class="acc-body">
+          <label class="chk-row"><input type="checkbox" id="chk-auto-dl" onchange="B.setPrefBool('auto_download', this.checked)"><span data-i18n="auto_dl">Auto-download files pushed from PC</span></label>
+          <ul class="list" id="inbox-list"><li class="empty" data-i18n="no_inbox">No files pushed from PC yet</li></ul>
+        </div>
+      </div>
+
+      <div class="panel acc collapsed" id="card-share">
+        <div class="acc-head" onclick="toggleAcc('card-share')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_share">PC Shared Folder</span>
+          </div>
+          <span class="cnt-badge" id="files-cnt">0</span>
+        </div>
+        <div class="acc-body">
+          <ul class="list" id="files-list"><li class="empty" data-i18n="empty_dir">Folder is empty</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: CLIPBOARD -->
+    <section class="tab-pane hidden" id="tab-1">
+      <div class="panel panel-pad" id="card-clip">
+        <div class="panel-title" style="margin-bottom:6px" data-i18n="card_clip">Clipboard &amp; Notes (Text / Image)</div>
+        <label class="chk-row"><input type="checkbox" id="chk-clip-send" onchange="B.setPrefBool('auto_push_clip', this.checked)"><span data-i18n="auto_clip_send">Auto-sync Phone → PC (Text &amp; Image)</span></label>
+        <label class="chk-row"><input type="checkbox" id="chk-clip-recv" onchange="B.setPrefBool('auto_receive_clip', this.checked)"><span data-i18n="auto_clip_recv">Auto-receive PC → Phone (Text &amp; Image)</span></label>
+        <div class="muted" style="margin:4px 0 9px" data-i18n="clip_bg_tip">Android 10+ tip: use 'Send Clipboard' on notification, 'Send to PC' on selected text, or the Quick Settings tile.</div>
+        <button class="btn btn-full" type="button" onclick="B.pushClipboard()" data-i18n="push_clip_btn">Send Phone Clipboard (Text / Image)</button>
+        <div class="input-row">
+          <input class="inp" id="clip-in" type="text" placeholder="Text, link, or OTP...">
+          <button class="btn btn-primary btn-sm" type="button" onclick="sendClip()" data-i18n="send">Send</button>
+        </div>
+        <ul class="list" id="clip-list" style="margin-top:8px"></ul>
+      </div>
+    </section>
+
+    <!-- TAB 2: TOOLS -->
+    <section class="tab-pane hidden" id="tab-2">
+      <div class="panel panel-pad" id="card-remote">
+        <div class="panel-title" style="margin-bottom:10px" data-i18n="card_remote">PC Remote</div>
+        <div class="btn-grid3">
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('prev')">Prev</button>
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('play_pause')">Play/Pause</button>
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('next')">Next</button>
+        </div>
+        <div class="btn-grid3">
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('vol_down')">Vol -</button>
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('vol_mute')">Mute</button>
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('vol_up')">Vol +</button>
+        </div>
+        <div class="btn-grid2">
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('lock')">Lock PC</button>
+          <button class="btn btn-sm" type="button" onclick="B.sendRemote('screen_off')">Screen Off</button>
+        </div>
+      </div>
+
+      <div class="panel acc" id="card-sync">
+        <div class="acc-head" onclick="toggleAcc('card-sync')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_sync">Smart Sync &amp; OTP</span>
+          </div>
+        </div>
+        <div class="acc-body">
+          <label class="chk-row"><input type="checkbox" id="chk-beam" onchange="B.setPrefBool('auto_beam_screenshot', this.checked)"><span data-i18n="beam_shot">Auto-beam Phone screenshots → PC</span></label>
+          <label class="chk-row"><input type="checkbox" id="chk-url" onchange="B.setPrefBool('auto_open_url', this.checked)"><span data-i18n="auto_url">Auto-open URLs received from PC</span></label>
+          <label class="chk-row"><input type="checkbox" id="chk-otp" onchange="B.setPrefBool('mirror_notifs', this.checked)"><span data-i18n="mirror_otp">Mirror notifications &amp; OTP → PC</span></label>
+          <button class="btn btn-full" style="margin-top:8px" type="button" onclick="B.openNotifSettings()" data-i18n="notif_access">Notification Access Settings</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SETTINGS -->
+    <section class="tab-pane hidden" id="tab-3">
+      <div class="panel acc" id="card-folders">
+        <div class="acc-head" onclick="toggleAcc('card-folders')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_folders">Folders &amp; Auto-Open App</span>
+          </div>
+        </div>
+        <div class="acc-body">
+          <label class="chk-row"><input type="checkbox" id="chk-auto-open" onchange="B.setPrefBool('auto_open_received', this.checked)"><span data-i18n="auto_open">Auto-open received files</span></label>
+          <div class="setting-row">
+            <span class="setting-lbl" id="open-app-lbl">Open with: System Chooser</span>
+            <button class="btn btn-sm" type="button" onclick="B.pickOpenApp()" data-i18n="choose_app">Choose app</button>
+          </div>
+          <button class="btn btn-full hidden" id="overlay-btn" style="margin:6px 0" type="button" onclick="B.openOverlaySettings()" data-i18n="allow_bg_open">Allow instant background auto-open</button>
+          <div class="setting-row">
+            <span class="setting-lbl" id="folder-lbl">Save to: Download/WirelessUP</span>
+            <button class="btn btn-sm" type="button" onclick="B.pickFolder()" data-i18n="chg_folder">Change folder</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel acc" id="card-upd">
+        <div class="acc-head" onclick="toggleAcc('card-upd')">
+          <div class="acc-head-l">
+            <svg class="acc-chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="panel-title" data-i18n="card_upd">Versions &amp; Updates</span>
+          </div>
+          <span class="cnt-badge" id="upd-badge">v7.0.0</span>
+        </div>
+        <div class="acc-body">
+          <div class="setting-row" style="padding-top:0">
+            <span class="setting-lbl" id="upd-cur-txt">v7.0.0</span>
+            <button class="btn btn-sm" type="button" onclick="B.checkUpdates()" data-i18n="upd_check">Check Updates</button>
+          </div>
+          <div class="upd-err hidden" id="upd-err">
+            <span id="upd-err-txt"></span>
+            <button class="btn btn-sm" type="button" onclick="B.checkUpdates()" data-i18n="retry">Retry</button>
+          </div>
+          <ul class="list" id="upd-list"><li class="empty" data-i18n="upd_none">Tap Check Updates to view stable releases</li></ul>
+        </div>
+      </div>
+
+      <div class="footer-wm" id="footer-wm">WirelessUP v7.0.0 · -Lana Auburnwood</div>
+    </section>
+  </main>
+
+  <nav class="nav-bar">
+    <button class="nav-item active" id="nav-0" type="button" onclick="switchTab(0)" data-i18n="tab_transfer">Transfer</button>
+    <button class="nav-item" id="nav-1" type="button" onclick="switchTab(1)" data-i18n="tab_clip">Clipboard</button>
+    <button class="nav-item" id="nav-2" type="button" onclick="switchTab(2)" data-i18n="tab_tools">Tools</button>
+    <button class="nav-item" id="nav-3" type="button" onclick="switchTab(3)" data-i18n="tab_settings">Settings</button>
+  </nav>
+</div>
+
+<!-- Help Center Modal -->
+<div class="modal hidden" id="help-modal" onclick="if(event.target===this)closeHelp()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span class="panel-title" id="help-title">Help Center · v7.0.0</span>
+      <button class="btn btn-sm" type="button" onclick="closeHelp()" data-i18n="close">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="help-card">
+        <div class="help-card-t" data-i18n="tour_hdr">Interactive Walkthrough</div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn btn-primary btn-sm" type="button" onclick="closeHelp();startTour('onboarding')" data-i18n="tour_quick">Quick Tour</button>
+          <button class="btn btn-sm" type="button" onclick="closeHelp();startTour('full')" data-i18n="tour_full">Full Tour</button>
+        </div>
+      </div>
+      <div class="help-card">
+        <div class="help-card-t" data-i18n="hg_t">4-Tab Layout &amp; Zero-Wait Updates</div>
+        <div class="help-card-d" data-i18n="hg_d">Transfer handles PC discovery, multi-file uploads, and auto-downloads. Clipboard syncs 2-way text/images. Tools includes PC Remote &amp; OTP mirror. Settings manages folders and instant Small Patch updates without APK reinstall.</div>
+      </div>
+      <div class="help-card">
+        <div class="help-card-t" data-i18n="hf_t">Troubleshooting</div>
+        <div class="help-card-d" data-i18n="hf_d">Cannot find PC? Ensure both devices share the same Wi-Fi/Hotspot (allow Windows Firewall port 8080) or connect via USB ADB. Offline update errors show plain-language reasons with 1-tap Retry.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- True-Cutout Warm Amber Spotlight Walkthrough -->
+<div class="tour-root hidden" id="tour-root">
+  <div class="tour-scrim" id="tour-scrim"></div>
+  <div class="tour-card" id="tour-card">
+    <div class="tour-head">
+      <span class="tour-badge" id="tour-badge">Step 1 / 5</span>
+      <div class="tour-dots" id="tour-dots"></div>
+    </div>
+    <div class="tour-title" id="tour-title"></div>
+    <div class="tour-desc" id="tour-desc"></div>
+    <div class="tour-foot">
+      <button class="tour-skip" type="button" onclick="finishTour(true)" data-i18n="tour_skip">Skip tour</button>
+      <div class="btn-row">
+        <button class="btn btn-sm" id="tour-back" type="button" onclick="stepTour(-1)" data-i18n="tour_back">Back</button>
+        <button class="btn btn-primary btn-sm" id="tour-next" type="button" onclick="stepTour(1)" data-i18n="tour_next">Next</button>
+      </div>
+    </div>
+  </div>
+  <svg class="tour-svg" id="tour-svg" xmlns="http://www.w3.org/2000/svg">
+    <rect class="tour-ring" id="tour-ring" x="0" y="0" width="0" height="0" rx="10" ry="10"></rect>
+    <path class="tour-elbow" id="tour-elbow" d=""></path>
+    <circle class="tour-dot-halo" id="tour-halo" cx="-20" cy="-20" r="8"></circle>
+    <circle class="tour-dot-core" id="tour-dot" cx="-20" cy="-20" r="4"></circle>
+  </svg>
+</div>
+
+<script>
+const B = window.AndroidBridge || {
+  onUiReady(){}, getInitialState(){ return "{}"; }, scanLaptops(){}, connectTo(){}, connectManual(){},
+  disconnectLaptop(){}, refreshAll(){}, pickFiles(){}, downloadFile(){}, pushClipboard(){},
+  sendClipboardText(){}, copyText(){}, sendRemote(){}, setPrefBool(){}, setLang(){},
+  pickFolder(){}, pickOpenApp(){}, openOverlaySettings(){}, openNotifSettings(){},
+  checkUpdates(){}, applyVersion(){}, stayOnVersion(){}, applyStagedPatch(){}, markTourComplete(){}, toast(){}
+};
+
+const LANGS = ["en", "zh", "ko", "id"];
+const LANG_LBL = { en: "EN", zh: "中文", ko: "한국어", id: "ID" };
+const I18N = {
+  en: {
+    not_conn: "Not connected", connected: "Connected", reconn: "Reconnecting",
+    tab_transfer: "Transfer", tab_clip: "Clipboard", tab_tools: "Tools", tab_settings: "Settings",
+    card_net: "PC on Network", scan: "Scan PC", disc: "Disconnect", connect: "Connect",
+    card_send: "Send to PC", pick_files: "Choose files from Phone (multi-file / GB)",
+    card_from: "From PC", auto_dl: "Auto-download files pushed from PC",
+    card_share: "PC Shared Folder", scanning: "Scanning network for PC...",
+    none_pc: "No PC found. Check same Wi-Fi/Hotspot or plug in USB.",
+    no_inbox: "No files pushed from PC yet", empty_dir: "Folder is empty", download: "Download",
+    card_clip: "Clipboard & Notes (Text / Image)", auto_clip_send: "Auto-sync Phone → PC (Text & Image)",
+    auto_clip_recv: "Auto-receive PC → Phone (Text & Image)",
+    clip_bg_tip: "Android 10+ tip: use 'Send Clipboard' on notification, 'Send to PC' on selected text, or the Quick Settings tile.",
+    push_clip_btn: "Send Phone Clipboard (Text / Image)", send: "Send", copy: "Copy",
+    card_remote: "PC Remote", card_sync: "Smart Sync & OTP",
+    beam_shot: "Auto-beam Phone screenshots → PC", auto_url: "Auto-open URLs received from PC",
+    mirror_otp: "Mirror notifications & OTP → PC", notif_access: "Notification Access Settings",
+    card_folders: "Folders & Auto-Open App", auto_open: "Auto-open received files",
+    choose_app: "Choose app", allow_bg_open: "Allow instant background auto-open", chg_folder: "Change folder",
+    card_upd: "Versions & Updates", upd_check: "Check Updates", retry: "Retry",
+    upd_none: "Tap Check Updates to view stable releases", upd_update: "Update", upd_rollback: "Rollback",
+    upd_stay: "Stay", upd_cur: "Installed", upd_patch: "PATCH", staged_pill: "Update {tag} · Apply",
+    err_offline_dns: "Offline or DNS unavailable — connect to internet or PC LAN to check releases.",
+    err_timeout_reset: "Connection to GitHub timed out. Tap Retry in a moment.",
+    err_rate_limit: "GitHub API rate limit reached. Wait a few minutes before retrying.",
+    err_ssl_captive: "Secure connection blocked (SSL or Wi-Fi sign-in required).",
+    err_network_error: "Unable to reach GitHub Releases right now. Check connection and retry.",
+    close: "Close", tour_hdr: "Interactive Walkthrough", tour_quick: "Quick Tour", tour_full: "Full Tour",
+    tour_step: "Step", tour_skip: "Skip tour", tour_back: "Back", tour_next: "Next", tour_done: "Done",
+    hg_t: "4-Tab Layout & Zero-Wait Updates",
+    hg_d: "Transfer handles PC discovery and multi-file/GB sync. Clipboard syncs 2-way text/images. Tools hosts PC Remote & OTP mirror. Settings handles folders and instant Small Patch updates without reinstalling the APK.",
+    hf_t: "Troubleshooting",
+    hf_d: "Cannot find PC? Ensure same Wi-Fi/Hotspot (allow Windows Firewall port 8080) or connect via USB ADB. Offline update errors show clear reasons with 1-tap Retry.",
+    ts_net_t: "Smart Connect PC", ts_net_d: "Tap Scan PC for 1-tap LAN or USB ADB discovery. Once connected, this section auto-collapses cleanly.",
+    ts_send_t: "Send Multi-File / GB", ts_send_d: "Pick one or many files to stream fast to your PC via parallel chunked uploads.",
+    ts_clip_t: "Dedicated Clipboard Tab", ts_clip_d: "Switch tabs without losing transfer state. Push text or screenshots even without opening the app.",
+    ts_upd_t: "Zero-Wait Hot-Patch Updates", ts_upd_d: "Small updates stage silently in background and apply in <1s without reinstalling the APK.",
+    ts_help_t: "Help Center & Replay Tour", ts_help_d: "Tap ? anytime for guides, Quick Tour (5 steps), or Full Tour across all 4 tabs."
+  },
+  zh: {
+    not_conn: "未连接", connected: "已连接", reconn: "重连中",
+    tab_transfer: "传输", tab_clip: "剪贴板", tab_tools: "工具", tab_settings: "设置",
+    card_net: "局域网电脑", scan: "搜索电脑", disc: "断开", connect: "连接",
+    card_send: "发送到电脑", pick_files: "选择手机文件 (多选 / 大文件)",
+    card_from: "来自电脑", auto_dl: "自动下载电脑发来的文件",
+    card_share: "电脑共享目录", scanning: "正在搜索局域网电脑...",
+    none_pc: "未找到电脑，请确认同一 Wi-Fi/热点或连接 USB。",
+    no_inbox: "暂无电脑推送的文件", empty_dir: "文件夹为空", download: "下载",
+    card_clip: "剪贴板与笔记 (文字 / 图片)", auto_clip_send: "自动同步 手机 → 电脑",
+    auto_clip_recv: "自动接收 电脑 → 手机",
+    clip_bg_tip: "Android 10+ 提示：可通过通知栏“Send Clipboard”、选中文本菜单或快捷开关直接发送。",
+    push_clip_btn: "发送手机剪贴板 (文字 / 图片)", send: "发送", copy: "复制",
+    card_remote: "电脑遥控", card_sync: "智能同步与验证码",
+    beam_shot: "截屏后自动发送到电脑", auto_url: "自动打开电脑发来的链接",
+    mirror_otp: "同步通知与验证码 → 电脑", notif_access: "通知读取权限设置",
+    card_folders: "目录与自动打开应用", auto_open: "收到文件后自动打开",
+    choose_app: "选择应用", allow_bg_open: "允许后台自动打开", chg_folder: "更改目录",
+    card_upd: "版本与更新", upd_check: "检查更新", retry: "重试",
+    upd_none: "点击检查更新查看正式版", upd_update: "更新", upd_rollback: "回退",
+    upd_stay: "保持", upd_cur: "已安装", upd_patch: "补丁", staged_pill: "更新 {tag} · 应用",
+    err_offline_dns: "离线或 DNS 不可用 — 请连接网络或电脑局域网后重试。",
+    err_timeout_reset: "连接 GitHub 超时或中断，请稍后重试。",
+    err_rate_limit: "已达到 GitHub API 限流，请稍后再试。",
+    err_ssl_captive: "安全连接被拦截（SSL 或需 Wi-Fi 认证）。",
+    err_network_error: "暂时无法获取版本列表，请检查网络后重试。",
+    close: "关闭", tour_hdr: "交互式功能引导", tour_quick: "快速引导", tour_full: "完整引导",
+    tour_step: "步骤", tour_skip: "跳过", tour_back: "上一步", tour_next: "下一步", tour_done: "完成",
+    hg_t: "四标签布局与零等待热更新", hg_d: "小更新后台静默下载，无需重装 APK 即可 1 秒内生效。",
+    hf_t: "常见问题排查", hf_d: "找不到电脑？请确认同一 Wi-Fi 并放行防火墙 8080 端口，或插上 USB ADB。",
+    ts_net_t: "智能连接电脑", ts_net_d: "点击搜索电脑一键连接，连接后自动折叠省空间。",
+    ts_send_t: "多文件与大文件传输", ts_send_d: "支持并行分片高速上传与断点续传。",
+    ts_clip_t: "独立剪贴板标签", ts_clip_d: "切换标签不中断传输，支持双向文字与截图。",
+    ts_upd_t: "零等待热补丁更新", ts_upd_d: "小版本在后台静默就绪，无需重装 APK 即可立即生效。",
+    ts_help_t: "帮助中心", ts_help_d: "随时点击 ? 重播快速或完整导览。"
+  },
+  ko: {
+    not_conn: "연결 안 됨", connected: "연결됨", reconn: "재연결 중",
+    tab_transfer: "전송", tab_clip: "클립보드", tab_tools: "도구", tab_settings: "설정",
+    card_net: "네트워크의 PC", scan: "PC 검색", disc: "해제", connect: "연결",
+    card_send: "PC로 보내기", pick_files: "휴대폰 파일 선택 (다중 / 대용량)",
+    card_from: "PC에서 받음", auto_dl: "PC 전송 파일 자동 다운로드",
+    card_share: "PC 공유 폴더", scanning: "PC 검색 중...",
+    none_pc: "PC를 찾지 못했습니다. 같은 Wi-Fi 또는 USB를 확인하세요.",
+    no_inbox: "PC에서 보낸 파일 없음", empty_dir: "폴더가 비어 있음", download: "다운로드",
+    card_clip: "클립보드 및 메모 (텍스트 / 이미지)", auto_clip_send: "자동 동기화 휴대폰 → PC",
+    auto_clip_recv: "자동 수신 PC → 휴대폰",
+    clip_bg_tip: "Android 10+ 팁: 알림 'Send Clipboard', 텍스트 선택 메뉴 또는 빠른 설정 타일로 바로 보내세요.",
+    push_clip_btn: "휴대폰 클립보드 보내기", send: "보내기", copy: "복사",
+    card_remote: "PC 리모컨", card_sync: "스마트 동기화 및 OTP",
+    beam_shot: "스크린샷 → PC 자동 전송", auto_url: "PC URL 자동 열기",
+    mirror_otp: "알림 및 OTP → PC 미러링", notif_access: "알림 접근 권한 설정",
+    card_folders: "폴더 및 자동 열기 앱", auto_open: "수신 파일 자동 열기",
+    choose_app: "앱 선택", allow_bg_open: "백그라운드 자동 열기 허용", chg_folder: "폴더 변경",
+    card_upd: "버전 및 업데이트", upd_check: "업데이트 확인", retry: "다시 시도",
+    upd_none: "업데이트 확인을 눌러 릴리스 보기", upd_update: "업데이트", upd_rollback: "롤백",
+    upd_stay: "유지", upd_cur: "설치됨", upd_patch: "PATCH", staged_pill: "업데이트 {tag} · 적용",
+    err_offline_dns: "오프라인 또는 DNS 오류 — 인터넷이나 PC LAN 연결 후 다시 시도하세요.",
+    err_timeout_reset: "GitHub 연결 시간 초과. 잠시 후 다시 시도하세요.",
+    err_rate_limit: "GitHub API 요청 한도 초과. 잠시 후 다시 시도하세요.",
+    err_ssl_captive: "보안 연결 차단(SSL 또는 Wi-Fi 로그인 필요).",
+    err_network_error: "GitHub 릴리스에 연결할 수 없습니다.",
+    close: "닫기", tour_hdr: "인터랙티브 가이드", tour_quick: "빠른 투어", tour_full: "전체 투어",
+    tour_step: "단계", tour_skip: "건너뛰기", tour_back: "이전", tour_next: "다음", tour_done: "완료",
+    hg_t: "4탭 구조 및 즉시 핫패치", hg_d: "소규모 업데이트는 백그라운드에서 준비되며 APK 재설치 없이 1초 내에 적용됩니다.",
+    hf_t: "문제 해결", hf_d: "PC를 못 찾나요? 같은 Wi-Fi 및 방화벽 8080 포트 또는 USB ADB를 확인하세요.",
+    ts_net_t: "스마트 PC 연결", ts_net_d: "PC 검색으로 원탭 연결 후 자동으로 접힙니다.",
+    ts_send_t: "다중/대용량 전송", ts_send_d: "병렬 청크 업로드로 빠르게 PC로 전송합니다.",
+    ts_clip_t: "전용 클립보드 탭", ts_clip_d: "전송 상태를 유지하며 텍스트와 이미지를 동기화합니다.",
+    ts_upd_t: "무대기 핫패치 업데이트", ts_upd_d: "소규모 업데이트는 APK 재설치 없이 즉시 반영됩니다.",
+    ts_help_t: "도움말 및 투어", ts_help_d: "언제든 ? 버튼으로 가이드를 다시 볼 수 있습니다."
+  },
+  id: {
+    not_conn: "Belum terhubung", connected: "Terhubung", reconn: "Menyambung ulang",
+    tab_transfer: "Transfer", tab_clip: "Clipboard", tab_tools: "Alat", tab_settings: "Setelan",
+    card_net: "PC di Jaringan", scan: "Cari PC", disc: "Putuskan", connect: "Sambung",
+    card_send: "Kirim ke PC", pick_files: "Pilih file dari HP (multi-file / GB)",
+    card_from: "Dari PC", auto_dl: "Otomatis unduh saat PC mengirim file",
+    card_share: "Folder Dibagikan PC", scanning: "Mencari PC di jaringan...",
+    none_pc: "PC belum terdeteksi. Cek satu Wi-Fi/Hotspot atau colok USB.",
+    no_inbox: "Belum ada file dikirim dari PC", empty_dir: "Folder kosong", download: "Unduh",
+    card_clip: "Clipboard & Catatan (Teks / Gambar)", auto_clip_send: "Auto-sync HP → PC (Teks & Gambar)",
+    auto_clip_recv: "Auto-terima PC → HP (Teks & Gambar)",
+    clip_bg_tip: "Info Android 10+: kirim tanpa buka app lewat tombol notif 'Send Clipboard', menu 'Send to PC', atau Quick Tile.",
+    push_clip_btn: "Kirim Clipboard HP (Teks / Gambar)", send: "Kirim", copy: "Salin",
+    card_remote: "Remote PC", card_sync: "Sinkronisasi Pintar & OTP",
+    beam_shot: "Auto-kirim screenshot HP → PC", auto_url: "Otomatis buka link dari PC",
+    mirror_otp: "Mirror notifikasi & kode OTP → PC", notif_access: "Buka Izin Akses Notifikasi",
+    card_folders: "Folder & Aplikasi Buka Otomatis", auto_open: "Otomatis buka file masuk",
+    choose_app: "Pilih app", allow_bg_open: "Izinkan buka otomatis di background", chg_folder: "Ubah folder",
+    card_upd: "Versi & Pembaruan", upd_check: "Cek Update", retry: "Coba lagi",
+    upd_none: "Ketuk Cek Update untuk melihat daftar rilis", upd_update: "Update", upd_rollback: "Rollback",
+    upd_stay: "Tetap", upd_cur: "Terpasang", upd_patch: "PATCH", staged_pill: "Update {tag} · Terapkan",
+    err_offline_dns: "Offline atau DNS bermasalah — sambungkan internet atau LAN PC lalu coba lagi.",
+    err_timeout_reset: "Koneksi ke GitHub timeout. Ketuk Coba lagi sebentar lagi.",
+    err_rate_limit: "Batas kuota GitHub API tercapai. Tunggu beberapa menit sebelum coba lagi.",
+    err_ssl_captive: "Koneksi aman terblokir (SSL / portal login Wi-Fi).",
+    err_network_error: "Tidak bisa menjangkau GitHub Releases saat ini. Cek koneksi lalu coba lagi.",
+    close: "Tutup", tour_hdr: "Panduan Interaktif", tour_quick: "Tur Ringkas", tour_full: "Tur Lengkap",
+    tour_step: "Langkah", tour_skip: "Lewati", tour_back: "Kembali", tour_next: "Lanjut", tour_done: "Selesai",
+    hg_t: "4 Tab & Update Instan Tanpa Tunggu",
+    hg_d: "Update kecil diunduh diam-diam di background dan diterapkan dalam <1 detik tanpa install ulang APK.",
+    hf_t: "Bantuan & Solusi",
+    hf_d: "PC tidak terdeteksi? Pastikan satu Wi-Fi/Hotspot (izinkan port 8080 di Windows Firewall) atau colok USB ADB.",
+    ts_net_t: "Koneksi PC Cerdas", ts_net_d: "Ketuk Cari PC untuk koneksi 1-tap. Setelah terhubung, kartu ini otomatis melipat rapi.",
+    ts_send_t: "Kirim Multi-File / GB", ts_send_d: "Pilih satu atau banyak file sekaligus dengan upload paralel super cepat.",
+    ts_clip_t: "Tab Clipboard Khusus", ts_clip_d: "Pindah tab tanpa memutus transfer. Sinkron teks & gambar dua arah.",
+    ts_upd_t: "Hot-Patch Tanpa Install Ulang", ts_upd_d: "Update kecil disiapkan diam-diam di background lalu aktif otomatis tanpa jeda.",
+    ts_help_t: "Pusat Bantuan", ts_help_d: "Ketuk ? kapan saja untuk panduan, Tur Ringkas (5 langkah), atau Tur Lengkap."
+  }
+};
+
+let appState = {};
+let activeTab = 0;
+let lang = "en";
+let tourActive = false;
+let tourQueue = [];
+let tourIdx = 0;
+let lastUpdatesPayload = null;
+
+function tr() { return I18N[lang] || I18N.en; }
+function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtSize(b) {
+  if (!b || b <= 0) return "";
+  const u = ["B", "KB", "MB", "GB"]; let i = 0, v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i ? v.toFixed(1) : v) + " " + u[i];
+}
+function toggleAcc(id) { const el = document.getElementById(id); if (el) el.classList.toggle("collapsed"); }
+function setAcc(id, open) { const el = document.getElementById(id); if (el) el.classList.toggle("collapsed", !open); }
+
+function switchTab(idx) {
+  activeTab = idx;
+  for (let i = 0; i < 4; i++) {
+    document.getElementById("tab-" + i).classList.toggle("hidden", i !== idx);
+    document.getElementById("nav-" + i).classList.toggle("active", i === idx);
+  }
+}
+
+function applyLang() {
+  const d = tr();
+  document.documentElement.lang = lang;
+  document.getElementById("lang-btn").textContent = LANG_LBL[lang] || "EN";
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (d[k]) el.textContent = d[k];
+  });
+  renderState(appState);
+  if (lastUpdatesPayload) renderUpdates(lastUpdatesPayload);
+  if (tourActive) renderTourCard();
+}
+
+function cycleLang() {
+  lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+  B.setLang(lang);
+  applyLang();
+}
+
+function connectManual() {
+  const val = (document.getElementById("manual-ip").value || "").trim();
+  if (val) B.connectManual(val);
+}
+
+function sendClip() {
+  const inp = document.getElementById("clip-in");
+  const txt = (inp.value || "").trim();
+  if (!txt) return;
+  B.sendClipboardText(txt);
+  inp.value = "";
+}
+
+function applyStaged() { B.applyStagedPatch(); }
+function openHelp() { document.getElementById("help-modal").classList.remove("hidden"); }
+function closeHelp() { document.getElementById("help-modal").classList.add("hidden"); }
+
+function renderState(st) {
+  if (!st || typeof st !== "object") return;
+  appState = Object.assign(appState, st);
+  const d = tr();
+  const ver = appState.version || "7.0.0";
+  document.getElementById("top-ver").textContent = "v" + ver;
+  document.getElementById("upd-cur-txt").textContent = "v" + ver;
+  document.getElementById("help-title").textContent = "Help Center · v" + ver;
+  document.getElementById("footer-wm").textContent = "WirelessUP v" + ver + " · -Lana Auburnwood";
+
+  const connLine = document.getElementById("conn-line");
+  const connTxt = document.getElementById("conn-txt");
+  const netBadge = document.getElementById("net-badge");
+  if (!appState.base_url) {
+    connLine.classList.remove("live");
+    connTxt.textContent = d.not_conn;
+    netBadge.classList.add("hidden");
+    setAcc("card-net", true);
+  } else {
+    const live = Boolean(appState.connected);
+    connLine.classList.toggle("live", live);
+    connTxt.textContent = (live ? d.connected : d.reconn) + " · " + (appState.laptop_name || "");
+    netBadge.textContent = appState.laptop_name || "";
+    netBadge.classList.toggle("hidden", !live);
+    if (live) setAcc("card-net", false);
+  }
+
+  const staged = appState.staged_patch_tag || "";
+  const pill = document.getElementById("chip-staged");
+  if (staged) {
+    pill.textContent = (d.staged_pill || "Update {tag} · Apply").replace("{tag}", staged);
+    pill.classList.remove("hidden");
+  } else {
+    pill.classList.add("hidden");
+  }
+
+  if (appState.base_url) {
+    const ipEl = document.getElementById("manual-ip");
+    if (!ipEl.value) ipEl.value = appState.base_url.replace(/^https?:\/\//, "");
+  }
+  document.getElementById("chk-auto-dl").checked = Boolean(appState.auto_download);
+  document.getElementById("chk-clip-send").checked = Boolean(appState.auto_push_clip);
+  document.getElementById("chk-clip-recv").checked = Boolean(appState.auto_receive_clip);
+  document.getElementById("chk-beam").checked = Boolean(appState.auto_beam_screenshot);
+  document.getElementById("chk-url").checked = Boolean(appState.auto_open_url);
+  document.getElementById("chk-otp").checked = Boolean(appState.mirror_notifs);
+  document.getElementById("chk-auto-open").checked = Boolean(appState.auto_open_received);
+  if (appState.open_app_label) document.getElementById("open-app-lbl").textContent = appState.open_app_label;
+  if (appState.folder_label) document.getElementById("folder-lbl").textContent = appState.folder_label;
+  document.getElementById("overlay-btn").classList.toggle("hidden", Boolean(appState.overlay_allowed));
+}
+
+function renderPeers(peers) {
+  const el = document.getElementById("peers-list");
+  if (!peers || !peers.length) {
+    el.innerHTML = `<li class="empty">${esc(tr().none_pc)}</li>`;
+    return;
+  }
+  el.innerHTML = peers.map(p => `<li class="row">
+    <div class="row-info"><div class="row-name">${esc(p.name)}</div><div class="row-sub">${esc(p.ip)}:${esc(p.port)}</div></div>
+    <button class="btn btn-primary btn-sm" type="button" data-url="${esc(p.url)}" data-name="${esc(p.name)}" onclick="B.connectTo(this.dataset.url, this.dataset.name)">${esc(tr().connect)}</button>
+  </li>`).join("");
+}
+
+function renderData(payload) {
+  const d = tr();
+  const base = appState.base_url || "";
+  const inbox = payload.inbox || [];
+  document.getElementById("inbox-cnt").textContent = String(inbox.length);
+  document.getElementById("inbox-list").innerHTML = !inbox.length
+    ? `<li class="empty">${esc(d.no_inbox)}</li>`
+    : inbox.map(it => `<li class="row">
+        <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
+        <button class="btn btn-primary btn-sm" type="button" data-url="${esc(base + it.url)}" data-name="${esc(it.name)}" onclick="B.downloadFile(this.dataset.url, this.dataset.name)">${esc(d.download)}</button>
+      </li>`).join("");
+
+  const files = (payload.files || []).filter(f => !f.is_dir);
+  document.getElementById("files-cnt").textContent = String(files.length);
+  document.getElementById("files-list").innerHTML = !files.length
+    ? `<li class="empty">${esc(d.empty_dir)}</li>`
+    : files.map(f => {
+        const dl = base + "/api/download?scope=share&path=" + encodeURIComponent(f.name);
+        return `<li class="row">
+          <div class="row-info"><div class="row-name">${esc(f.name)}</div><div class="row-sub">${fmtSize(f.size)}</div></div>
+          <button class="btn btn-primary btn-sm" type="button" data-url="${esc(dl)}" data-name="${esc(f.name)}" onclick="B.downloadFile(this.dataset.url, this.dataset.name)">${esc(d.download)}</button>
+        </li>`;
+      }).join("");
+
+  const clips = (payload.clips || []).slice(0, 12);
+  document.getElementById("clip-list").innerHTML = !clips.length
+    ? ""
+    : clips.map(it => {
+        if (it.kind === "image" && it.url) {
+          const nm = it.name || "image.png";
+          return `<li class="row">
+            <div class="row-info"><div class="row-name">[IMG] ${esc(nm)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
+            <button class="btn btn-primary btn-sm" type="button" data-url="${esc(base + it.url)}" data-name="${esc(nm)}" onclick="B.downloadFile(this.dataset.url, this.dataset.name)">${esc(d.download)}</button>
+          </li>`;
+        }
+        const one = String(it.text || "").replace(/\s+/g, " ").trim();
+        return `<li class="row">
+          <div class="row-info"><div class="row-name">${esc(one)}</div></div>
+          <button class="btn btn-sm" type="button" data-txt="${esc(it.text)}" onclick="B.copyText(this.dataset.txt)">${esc(d.copy)}</button>
+        </li>`;
+      }).join("");
+}
+
+function renderUpdates(payload) {
+  lastUpdatesPayload = payload;
+  const d = tr();
+  const errBox = document.getElementById("upd-err");
+  const errTxt = document.getElementById("upd-err-txt");
+  if (payload.error_code && !payload.silent) {
+    errTxt.textContent = d["err_" + payload.error_code] || d.err_network_error;
+    errBox.classList.remove("hidden");
+  } else {
+    errBox.classList.add("hidden");
+  }
+  const badge = document.getElementById("upd-badge");
+  const rels = payload.releases || [];
+  if (payload.staged_patch_tag) {
+    renderState({ staged_patch_tag: payload.staged_patch_tag });
+    badge.textContent = payload.staged_patch_tag;
+    badge.className = "cnt-badge warn";
+  } else if (rels.length && rels[0].cmp > 0) {
+    badge.textContent = rels[0].tag;
+    badge.className = "cnt-badge ok";
+  } else {
+    badge.textContent = "v" + (appState.version || "7.0.0");
+    badge.className = "cnt-badge";
+  }
+
+  const el = document.getElementById("upd-list");
+  if (!rels.length) {
+    el.innerHTML = `<li class="empty">${esc(d.upd_none)}</li>`;
+    return;
+  }
+  el.innerHTML = rels.map(r => {
+    const isMajor = r.release_type === "major";
+    const typeB = `<span class="badge ${isMajor ? "badge-major" : ""}">${isMajor ? "MAJOR" : "SMALL"}</span>`;
+    const patchB = r.can_hot_patch ? `<span class="badge badge-patch">${esc(d.upd_patch)}</span>` : "";
+    const meta = r.cmp === 0 ? d.upd_cur : (r.published_at ? r.published_at.slice(0, 10) : "");
+    let acts = "";
+    if (r.cmp === 0) {
+      acts = `<span class="badge badge-major">${esc(d.upd_cur)}</span>`;
+    } else {
+      const isRb = r.cmp < 0;
+      const cls = isRb ? "btn btn-sm" : "btn btn-primary btn-sm";
+      acts += `<button class="${cls}" type="button" data-tag="${esc(r.tag)}" data-rb="${isRb ? "1" : "0"}" onclick="B.applyVersion(this.dataset.tag, this.dataset.rb==='1')">${esc(isRb ? d.upd_rollback : d.upd_update)}</button>`;
+      if (!isRb) acts += `<button class="btn btn-sm" type="button" data-tag="${esc(r.tag)}" onclick="B.stayOnVersion(this.dataset.tag)">${esc(d.upd_stay)}</button>`;
+    }
+    return `<li class="upd-row">
+      <div class="upd-row-top">
+        <div class="upd-ver-wrap"><span class="upd-ver">${esc(r.tag)}</span>${typeB}${patchB}</div>
+        <span class="upd-meta">${esc(meta)}</span>
+      </div>
+      <div class="upd-row-acts">${acts}</div>
+    </li>`;
+  }).join("");
+}
+
+/* True-Cutout 5-Step Spotlight Tour */
+const TOUR_STEPS = [
+  { sel: "#card-net", tab: 0, acc: "card-net", t: "ts_net_t", d: "ts_net_d", type: "core" },
+  { sel: "#card-send", tab: 0, acc: "", t: "ts_send_t", d: "ts_send_d", type: "core" },
+  { sel: "#card-clip", tab: 1, acc: "", t: "ts_clip_t", d: "ts_clip_d", type: "core" },
+  { sel: "#card-upd", tab: 3, acc: "card-upd", t: "ts_upd_t", d: "ts_upd_d", type: "core" },
+  { sel: "#help-btn", tab: 0, acc: "", t: "ts_help_t", d: "ts_help_d", type: "core" },
+];
+
+function startTour(kind) {
+  tourQueue = TOUR_STEPS.slice();
+  tourIdx = 0;
+  tourActive = true;
+  document.getElementById("tour-root").classList.remove("hidden");
+  showTourStep(0);
+}
+function finishTour(persist) {
+  tourActive = false;
+  document.getElementById("tour-root").classList.add("hidden");
+  if (persist) B.markTourComplete();
+}
+function stepTour(delta) {
+  const n = tourIdx + delta;
+  if (n < 0) return;
+  if (n >= tourQueue.length) { finishTour(true); return; }
+  showTourStep(n);
+}
+function renderTourCard() {
+  const s = tourQueue[tourIdx]; if (!s) return;
+  const d = tr();
+  document.getElementById("tour-badge").textContent = `${d.tour_step} ${tourIdx + 1} / ${tourQueue.length}`;
+  document.getElementById("tour-title").textContent = d[s.t] || s.t;
+  document.getElementById("tour-desc").textContent = d[s.d] || s.d;
+  document.getElementById("tour-back").disabled = tourIdx === 0;
+  document.getElementById("tour-next").textContent = tourIdx === tourQueue.length - 1 ? d.tour_done : d.tour_next;
+  document.getElementById("tour-dots").innerHTML = tourQueue.map((_, i) => `<span class="tour-dot${i === tourIdx ? " active" : ""}"></span>`).join("");
+}
+function showTourStep(idx) {
+  tourIdx = idx;
+  const s = tourQueue[idx]; if (!s) return;
+  switchTab(s.tab);
+  if (s.acc) setAcc(s.acc, true);
+  renderTourCard();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.querySelector(s.sel);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "instant", block: "center" });
+    requestAnimationFrame(() => positionTour(el));
+  }));
+}
+function positionTour(el) {
+  const r = el.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight, pad = 6;
+  const x1 = Math.max(4, Math.round(r.left - pad)), y1 = Math.max(4, Math.round(r.top - pad));
+  const x2 = Math.min(vw - 4, Math.round(r.right + pad)), y2 = Math.min(vh - 4, Math.round(r.bottom + pad));
+  const scrim = document.getElementById("tour-scrim");
+  const poly = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x1}px ${y1}px, ${x1}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${y1}px, ${x1}px ${y1}px)`;
+  scrim.style.clipPath = poly;
+  scrim.style.webkitClipPath = poly;
+
+  const ring = document.getElementById("tour-ring");
+  ring.setAttribute("x", String(x1)); ring.setAttribute("y", String(y1));
+  ring.setAttribute("width", String(Math.max(0, x2 - x1))); ring.setAttribute("height", String(Math.max(0, y2 - y1)));
+
+  const card = document.getElementById("tour-card");
+  const pw = card.offsetWidth || 320, ph = card.offsetHeight || 160;
+  const placeBelow = (vh - y2) >= ph + 28 || (vh - y2) >= y1;
+  const cardX = Math.max(14, Math.min(vw - pw - 14, Math.round((vw - pw) / 2)));
+  const cardY = placeBelow ? Math.min(vh - ph - 14, y2 + 24) : Math.max(14, y1 - ph - 24);
+  card.style.left = cardX + "px";
+  card.style.top = cardY + "px";
+
+  const ax = Math.max(x1 + 14, Math.min(x2 - 14, Math.round((x1 + x2) / 2)));
+  const ay = placeBelow ? y2 : y1;
+  const sx = Math.max(cardX + 20, Math.min(cardX + pw - 20, ax));
+  const sy = placeBelow ? cardY : cardY + ph;
+  const midY = Math.round((sy + ay) / 2);
+  document.getElementById("tour-elbow").setAttribute("d", `M ${sx} ${sy} L ${sx} ${midY} L ${ax} ${midY} L ${ax} ${ay}`);
+  document.getElementById("tour-halo").setAttribute("cx", String(ax));
+  document.getElementById("tour-halo").setAttribute("cy", String(ay));
+  document.getElementById("tour-dot").setAttribute("cx", String(ax));
+  document.getElementById("tour-dot").setAttribute("cy", String(ay));
+}
+
+window.__wupPush = function(ev, raw) {
+  let data = raw;
+  if (typeof raw === "string") { try { data = JSON.parse(raw); } catch (_) {} }
+  if (ev === "state") renderState(data);
+  else if (ev === "peers") renderPeers(data);
+  else if (ev === "data") renderData(data);
+  else if (ev === "upload") document.getElementById("upload-stat").textContent = String(data || "");
+  else if (ev === "updates") renderUpdates(data);
+};
+
+window.__wupHandleBack = function() {
+  if (tourActive) { finishTour(true); return true; }
+  if (!document.getElementById("help-modal").classList.contains("hidden")) { closeHelp(); return true; }
+  if (activeTab !== 0) { switchTab(0); return true; }
+  return false;
+};
+
+(function boot() {
+  try {
+    const init = JSON.parse(B.getInitialState() || "{}");
+    if (init.lang && I18N[init.lang]) lang = init.lang;
+    renderState(init);
+    applyLang();
+    B.onUiReady();
+    if (init.auto_tour === "onboarding" || init.auto_tour === "major_update") {
+      setTimeout(() => startTour(init.auto_tour), 320);
+    }
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

@@ -41,31 +41,55 @@ import javax.net.ssl.SSLException;
 
 public final class UpdateManager {
     public static final String REPO = "Nidralix/wirelessup";
-    public static final String RELEASE_TYPE = "small";
+    public static final String RELEASE_TYPE = "major";
     private static final String TAG = "WirelessUP-Updater";
     private static final String BACKUP_NAME = "wirelessup_settings_backup.json";
     private static final Pattern RELEASE_TYPE_PAT = Pattern.compile("release_type\\s*[:=]\\s*(major|small)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern URGENT_PAT = Pattern.compile("urgent\\s*[:=]\\s*(true|1|yes)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SHA256_PAT = Pattern.compile("\\b([a-fA-F0-9]{64})\\b");
 
     private static volatile String cachedEtag = "";
     private static volatile List<ReleaseInfo> cachedReleases = new ArrayList<>();
+
+    interface ProgressCallback {
+        void onProgress(long done, long total);
+    }
 
     static final class ReleaseInfo {
         final String tag;
         final String version;
         final String releaseType;
+        final boolean urgent;
         final String publishedAt;
         final String apkUrl;
         final String lanApkUrl;
         final long apkSize;
+        final String patchUrl;
+        final String lanPatchUrl;
+        final String patchSha256;
+        final long patchSize;
 
-        ReleaseInfo(String tag, String version, String releaseType, String publishedAt, String apkUrl, String lanApkUrl, long apkSize) {
+        ReleaseInfo(
+            String tag, String version, String releaseType, boolean urgent,
+            String publishedAt, String apkUrl, String lanApkUrl, long apkSize,
+            String patchUrl, String lanPatchUrl, String patchSha256, long patchSize
+        ) {
             this.tag = tag;
             this.version = version;
             this.releaseType = (releaseType != null && !releaseType.isEmpty()) ? releaseType.toLowerCase(Locale.US) : "small";
-            this.publishedAt = publishedAt;
-            this.apkUrl = apkUrl;
-            this.lanApkUrl = lanApkUrl;
+            this.urgent = urgent;
+            this.publishedAt = publishedAt != null ? publishedAt : "";
+            this.apkUrl = apkUrl != null ? apkUrl : "";
+            this.lanApkUrl = lanApkUrl != null ? lanApkUrl : "";
             this.apkSize = apkSize;
+            this.patchUrl = patchUrl != null ? patchUrl : "";
+            this.lanPatchUrl = lanPatchUrl != null ? lanPatchUrl : "";
+            this.patchSha256 = patchSha256 != null ? patchSha256 : "";
+            this.patchSize = patchSize;
+        }
+
+        boolean hasPatch() {
+            return !patchUrl.isEmpty() || !lanPatchUrl.isEmpty();
         }
     }
 
@@ -82,9 +106,9 @@ public final class UpdateManager {
     public static String currentVersion(Context ctx) {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "6.0.1";
+            return pi.versionName != null ? pi.versionName : "7.0.0";
         } catch (Exception e) {
-            return "6.0.1";
+            return "7.0.0";
         }
     }
 
@@ -92,6 +116,24 @@ public final class UpdateManager {
         if (body == null || body.isEmpty()) return "";
         Matcher m = RELEASE_TYPE_PAT.matcher(body);
         return m.find() ? m.group(1).toLowerCase(Locale.US) : "";
+    }
+
+    public static boolean extractUrgent(String body) {
+        if (body == null || body.isEmpty()) return false;
+        return URGENT_PAT.matcher(body).find();
+    }
+
+    public static String extractExpectedSha256(String body, String assetName) {
+        if (body == null || body.isEmpty() || assetName == null || assetName.isEmpty()) return "";
+        String target = assetName.toLowerCase(Locale.US);
+        String[] lines = body.split("\\r?\\n");
+        for (String line : lines) {
+            if (line.toLowerCase(Locale.US).contains(target)) {
+                Matcher m = SHA256_PAT.matcher(line);
+                if (m.find()) return m.group(1).toLowerCase(Locale.US);
+            }
+        }
+        return "";
     }
 
     public static int majorNumber(String ver) {
@@ -194,19 +236,28 @@ public final class UpdateManager {
                         JSONObject r = rels.optJSONObject(i);
                         if (r == null) continue;
                         JSONObject apk = r.optJSONObject("apk");
-                        if (apk == null) continue;
+                        JSONObject ap = r.optJSONObject("android_patch");
+                        if (apk == null && ap == null) continue;
                         String tag = r.optString("tag", "");
                         if (tag.isEmpty()) continue;
-                        String lan = laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8");
+                        String encTag = URLEncoder.encode(tag, "UTF-8");
+                        String lanApk = apk != null ? (laptopBaseUrl + "/api/updates/apk/" + encTag) : "";
+                        String lanPatch = ap != null ? (laptopBaseUrl + "/api/updates/patch/android/" + encTag) : "";
                         String ver = r.optString("version", tag.replaceFirst("^[vV]", ""));
+                        String notes = r.optString("notes", "");
                         String relType = r.optString("release_type", "");
-                        if (relType.isEmpty()) relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("notes", ""));
+                        if (relType.isEmpty()) relType = classifyUpdateType(currentVersion(ctx), ver, notes);
+                        boolean urgent = r.optBoolean("urgent", false) || extractUrgent(notes);
                         list.add(new ReleaseInfo(
-                            tag, ver, relType,
+                            tag, ver, relType, urgent,
                             r.optString("published_at", ""),
-                            apk.optString("url", ""),
-                            lan,
-                            apk.optLong("size", 0)
+                            apk != null ? apk.optString("url", "") : "",
+                            lanApk,
+                            apk != null ? apk.optLong("size", 0) : 0,
+                            ap != null ? ap.optString("url", "") : "",
+                            lanPatch,
+                            ap != null ? ap.optString("sha256", "") : "",
+                            ap != null ? ap.optLong("size", 0) : 0
                         ));
                     }
                 }
@@ -232,7 +283,7 @@ public final class UpdateManager {
                 conn.setConnectTimeout(7000);
                 conn.setReadTimeout(12000);
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/6.0");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/7.0");
                 if (cachedEtag != null && !cachedEtag.isEmpty()) {
                     conn.setRequestProperty("If-None-Match", cachedEtag);
                 }
@@ -264,26 +315,39 @@ public final class UpdateManager {
                         if (tag.isEmpty()) continue;
                         JSONArray assets = r.optJSONArray("assets");
                         if (assets == null) continue;
+                        String body = r.optString("body", "");
+                        String apkUrl = "";
+                        long apkSize = 0;
+                        String patchUrl = "";
+                        String patchSha = "";
+                        long patchSize = 0;
                         for (int j = 0; j < assets.length(); j++) {
                             JSONObject a = assets.optJSONObject(j);
                             if (a == null) continue;
-                            String name = a.optString("name", "").toLowerCase(Locale.US);
-                            if (name.endsWith(".apk")) {
-                                String lan = (laptopBaseUrl != null && !laptopBaseUrl.isEmpty())
-                                    ? (laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8"))
-                                    : "";
-                                String ver = tag.replaceFirst("^[vV]", "");
-                                String relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("body", ""));
-                                list.add(new ReleaseInfo(
-                                    tag, ver, relType,
-                                    r.optString("published_at", ""),
-                                    a.optString("browser_download_url", ""),
-                                    lan,
-                                    a.optLong("size", 0)
-                                ));
-                                break;
+                            String rawName = a.optString("name", "");
+                            String name = rawName.toLowerCase(Locale.US);
+                            if (name.endsWith(".apk") && apkUrl.isEmpty()) {
+                                apkUrl = a.optString("browser_download_url", "");
+                                apkSize = a.optLong("size", 0);
+                            } else if (name.endsWith(".zip") && name.contains("android-patch") && patchUrl.isEmpty()) {
+                                patchUrl = a.optString("browser_download_url", "");
+                                patchSize = a.optLong("size", 0);
+                                patchSha = extractExpectedSha256(body, rawName);
                             }
                         }
+                        if (apkUrl.isEmpty() && patchUrl.isEmpty()) continue;
+                        String encTag = URLEncoder.encode(tag, "UTF-8");
+                        boolean hasLan = laptopBaseUrl != null && !laptopBaseUrl.isEmpty();
+                        String lanApk = (hasLan && !apkUrl.isEmpty()) ? (laptopBaseUrl + "/api/updates/apk/" + encTag) : "";
+                        String lanPatch = (hasLan && !patchUrl.isEmpty()) ? (laptopBaseUrl + "/api/updates/patch/android/" + encTag) : "";
+                        String ver = tag.replaceFirst("^[vV]", "");
+                        String relType = classifyUpdateType(currentVersion(ctx), ver, body);
+                        list.add(new ReleaseInfo(
+                            tag, ver, relType, extractUrgent(body),
+                            r.optString("published_at", ""),
+                            apkUrl, lanApk, apkSize,
+                            patchUrl, lanPatch, patchSha, patchSize
+                        ));
                     }
                     Collections.sort(list, (a, b) -> compareVersions(b.version, a.version));
                     cachedReleases = new ArrayList<>(list);
@@ -308,7 +372,55 @@ public final class UpdateManager {
         return new FetchResult(new ArrayList<>(cachedReleases), errCode);
     }
 
+    public static byte[] downloadPatchBytes(Context ctx, ReleaseInfo rel, ProgressCallback cb, int connectTimeoutMs) throws Exception {
+        Exception lastErr = null;
+        String[] urls = {rel.lanPatchUrl, rel.patchUrl};
+        int cto = connectTimeoutMs > 0 ? connectTimeoutMs : 6000;
+        for (String url : urls) {
+            if (url == null || url.isEmpty()) continue;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setConnectTimeout(cto);
+                conn.setReadTimeout(20000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/7.0");
+                if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP " + conn.getResponseCode());
+                long total = conn.getContentLengthLong();
+                if (total <= 0) total = rel.patchSize;
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                try (InputStream in = new BufferedInputStream(conn.getInputStream(), 32768)) {
+                    byte[] buf = new byte[32768];
+                    long done = 0;
+                    int n;
+                    boolean checked = false;
+                    while ((n = in.read(buf)) > 0) {
+                        if (!checked) {
+                            if (n < 4 || buf[0] != 'P' || buf[1] != 'K') {
+                                throw new IllegalStateException("Invalid Patch ZIP magic");
+                            }
+                            checked = true;
+                        }
+                        bos.write(buf, 0, n);
+                        done += n;
+                        if (cb != null) cb.onProgress(done, total);
+                    }
+                }
+                return bos.toByteArray();
+            } catch (Exception e) {
+                lastErr = e;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        throw lastErr != null ? lastErr : new IllegalStateException("No Android patch URL available");
+    }
+
     public static File downloadApkToCache(Context ctx, ReleaseInfo rel) throws Exception {
+        return downloadApkToCache(ctx, rel, null);
+    }
+
+    public static File downloadApkToCache(Context ctx, ReleaseInfo rel, ProgressCallback cb) throws Exception {
         File dir = new File(ctx.getCacheDir(), "updates");
         dir.mkdirs();
         String safeTag = rel.tag.replaceAll("[^A-Za-z0-9._-]", "");
@@ -325,11 +437,14 @@ public final class UpdateManager {
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(30000);
                 conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/6.0");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/7.0");
                 if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP " + conn.getResponseCode());
+                long total = conn.getContentLengthLong();
+                if (total <= 0) total = rel.apkSize;
                 try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
                      FileOutputStream fos = new FileOutputStream(tmp)) {
                     byte[] buf = new byte[65536];
+                    long done = 0;
                     int n;
                     boolean checked = false;
                     while ((n = in.read(buf)) > 0) {
@@ -340,6 +455,8 @@ public final class UpdateManager {
                             checked = true;
                         }
                         fos.write(buf, 0, n);
+                        done += n;
+                        if (cb != null) cb.onProgress(done, total);
                     }
                     fos.flush();
                 }

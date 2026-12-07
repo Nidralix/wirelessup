@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force -Path "$build\res_flat", "$build\gen", "$bui
 # 1. Compile & link resources with aapt2
 & "$bt\aapt2.exe" compile --dir "$appDir\res" -o "$build\res.zip"
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
-& "$bt\aapt2.exe" link -o "$build\unsigned.apk" -I $androidJar --manifest "$appDir\AndroidManifest.xml" --java "$build\gen" --auto-add-overlay "$build\res.zip"
+& "$bt\aapt2.exe" link -o "$build\unsigned.apk" -I $androidJar --manifest "$appDir\AndroidManifest.xml" --java "$build\gen" -A "$appDir\assets" --auto-add-overlay "$build\res.zip"
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 # 2. Compile Java 8 bytecode (maximum R8/d8 & Android 8..14+ compatibility)
