@@ -15,11 +15,14 @@ Transfer file, clipboard, screenshot, dan streaming media lokal Laptop ↔ HP le
 
 ## Fitur Utama
 
-- **Ctrl + Drag (Drop Ring 60 FPS):** tahan **Ctrl** lalu seret file/folder di File Explorer atau Desktop. Lingkaran radial muncul tepat di posisi kursor tanpa memblokir/menyeleksi file lain:
-  - **Atas (`Kirim HP`)**: kirim langsung (folder otomatis di-zip).
-  - **Kanan (`Zip + Kirim`)**: gabung banyak file/folder menjadi satu `.zip` lalu kirim.
-  - **Bawah (`Rak`)**: kumpulkan file lintas folder dulu sebelum dikirim bersama.
-  - **Kiri (`Buka QR`)**: buka Dashboard web & QR.
+- **Multi-File Explorer Overhaul (Drop Ring 60 FPS):**
+  - **Zero-Drag (blok banyak file → kirim tanpa seret):** tahan klik kiri untuk memblok banyak file/folder di File Explorer / Desktop → **Double-tap `Ctrl`** → Drop Ring langsung muncul di kursor dengan seluruh file yang ter-blok (klik potongan ring untuk kirim / zip / rak).
+  - **Drag 1-Tangan tanpa keyboard:** seret kumpulan file ter-blok lalu **goyang mouse cepat** atau **tap klik kanan** saat menahan drag kiri (atau tahan `Ctrl+Drag` seperti biasa).
+  - **Subfolder Batch Otomatis:** kirim ≥ 2 file sekaligus ke HP otomatis masuk ke `Download/WirelessUP/Batch_HHMM/`.
+- **In-App Version Manager (Update / Stay / Rollback):** cek senyap rilis Stable dari `Nidralix/wirelessup` saat startup + badge kecil; Windows menyimpan cache 3 versi lokal di `%LOCALAPPDATA%\WirelessUP\versions\` untuk rollback offline 1 detik; Android mendukung dual-source (GitHub / LAN relay dari Laptop + tombol *Push APK*), *Update*, *Stay*, dan *Rollback* dengan auto-backup/restore pengaturan.
+- **Keamanan WiFi Publik (Trusted Device Pairing):** PIN 4 digit / Approval 1-klik untuk perangkat baru, daftar perangkat terpercaya dengan tombol **Lupakan** dan **Lupakan Semua**.
+- **Auto USB Tunnel (`adb reverse`) & Riwayat 20 Transfer:** transfer kabel otomatis 100+ MB/s saat HP dicolok USB Debugging, plus riwayat transfer (*Buka / Kirim ulang / Hapus*).
+- **Inovasi Harian:** Auto-Beam Screenshot HP → PC Clipboard, URL Handoff Auto-Open (`http/https`), Mini PC Remote (Media, Volume, Lock, Screen Off), dan Mirroring Notifikasi & 1-klik salin kode OTP HP → PC.
 - **Share Sheet Android (`Bagikan → WirelessUP`):** kirim foto, video bergiga-giga (4-stream parallel 8 MB chunked + resume), atau tautan langsung dari Galeri/Browser HP ke laptop.
 - **Clipboard 2 Arah (Teks & Gambar) — Mode Auto / Manual:**
   - **PC → HP (otomatis default ON):** setiap `Ctrl+C` atau `Win+Shift+S` langsung masuk ke clipboard HP (termasuk retry Win32 `OpenClipboard` + format PNG + sync saat reconnect).

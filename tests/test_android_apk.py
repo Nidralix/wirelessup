@@ -29,11 +29,12 @@ class TestAndroidApkBuild(unittest.TestCase):
             check=True,
         ).stdout
         self.assertIn("package: name='com.lana.wirelessup'", badging)
-        self.assertIn("versionName='4.2.0'", badging)
+        self.assertIn("versionName='5.0.0'", badging)
         self.assertIn("sdkVersion:'26'", badging)
         self.assertIn("targetSdkVersion:'34'", badging)
         self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", badging)
         self.assertIn("android.permission.SYSTEM_ALERT_WINDOW", badging)
+        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", badging)
 
 
 if __name__ == "__main__":

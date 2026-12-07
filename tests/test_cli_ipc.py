@@ -67,6 +67,8 @@ class TestCliIpcHandoff(unittest.TestCase):
             "qr_svg.py",
             "discovery.py",
             "win_native.py",
+            "updater.py",
+            "usb_bridge.py",
             "drop_ring.py",
             "drop_ring_gfx.py",
             "tray_win.py",
