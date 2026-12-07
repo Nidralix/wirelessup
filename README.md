@@ -21,9 +21,13 @@ Double-click `WirelessUP.exe` to run silently in the Windows System Tray (right-
   - **1-Hand Mouse Drag (no keyboard needed):** drag your blocked files and **shake the mouse** or **tap right-click mid-drag** (classic `Ctrl+Drag` still works too, without interfering with lasso selection).
   - **Clean Multi-File Batches:** sending 2+ files at once automatically groups them into `Download/WirelessUP/Batch_HHMM/` on your phone.
 - **Lazy In-App Version Manager (Update / Stay / Rollback):**
-  - Silent startup check against stable releases on `Nidralix/wirelessup` with an unobtrusive update badge — never forces popups.
+  - Silent startup check against stable releases on `Nidralix/wirelessup` with an unobtrusive update badge and **MAJOR / SMALL** release classification — never forces popups.
   - **Windows:** caches the last 3 EXE versions locally in `%LOCALAPPDATA%\WirelessUP\versions\` for instant 1-second offline rollback, plus a **Push APK** button to relay updates to your phone over LAN.
   - **Android:** pulls updates directly from GitHub or via Laptop LAN relay, supports **Update**, **Stay**, and **Rollback** (backs up settings automatically before uninstalling and restores them on launch).
+- **`?` Help Center & Interactive Spotlight Walkthrough:**
+  - Built-in `?` Help Center in both the PC Web Dashboard and Android app with quick usage guides, troubleshooting, and one-tap **Full Tour** / **What's New** replay buttons.
+  - Modern dark coachmark tour with double-glow spotlight highlight, dynamic 90° orthogonal elbow connector arrows + anchor dot, `ResizeObserver` viewport clamping, auto-scroll/auto-skip for hidden targets, and keyboard navigation (`Esc`, `←`, `→`).
+  - Smart **Major vs. Small Update** trigger rules: auto-runs on first install or major version bumps (`MAJOR` increase / explicit `release_type: major`), and stays completely silent on small updates (`MINOR` / `PATCH` bugfixes) with anti-loop persistence.
 - **Two-Way Clipboard Sync (Text & Images):**
   - **PC → Phone (auto by default):** `Ctrl+C` or `Win+Shift+S` pushes straight to your phone clipboard with Win32 lock retries, raw `PNG` clipboard support, and automatic sync on reconnect.
   - **Phone → PC without opening the app:** automatic in background on Android 8–9; on Android 10–14+, push in 1 tap via the **Send Clipboard** button on the connected notification, **Send to PC** in Android's text-selection toolbar (`ACTION_PROCESS_TEXT`), or the **Quick Settings Tile**.
