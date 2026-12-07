@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable
 
 import discovery
+import patcher
 import qr_svg
 import updater
 import usb_bridge
@@ -72,8 +73,9 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "6.0.1"
-RELEASE_TYPE = "small"
+VERSION = "7.0.0"
+RELEASE_TYPE = "major"
+SHELL_MAJOR = patcher.SHELL_MAJOR
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -137,8 +139,44 @@ class AppState:
     last_clipboard_seq: int = 0
     last_auto_open_ts: float = 0.0
     updater: updater.VersionManager | None = None
+    patcher: patcher.PatchManager | None = None
+    active_patch_tag: str = ""
+    staged_patch_tag: str = ""
+    active_legacy_uploads: int = 0
     on_notify: Callable[[str, str], None] | None = None
     on_request_exit: Callable[[], None] | None = None
+
+    def effective_version(self) -> str:
+        if self.active_patch_tag and self.patcher is not None:
+            mf = self.patcher.read_manifest(self.active_patch_tag)
+            ver = str(mf.get("version") or "").strip().lstrip("vV")
+            if ver:
+                return ver
+        return VERSION
+
+    def effective_release_type(self) -> str:
+        if self.active_patch_tag and self.patcher is not None:
+            mf = self.patcher.read_manifest(self.active_patch_tag)
+            rt = str(mf.get("release_type") or "").strip().lower()
+            if rt in ("major", "small"):
+                return rt
+        return RELEASE_TYPE
+
+    def has_active_transfers(self) -> bool:
+        if self.active_legacy_uploads > 0:
+            return True
+        if self.devices is not None and self.devices.list_pending():
+            return True
+        tmp_dir = self.uploads.tmp_dir
+        if tmp_dir.is_dir():
+            now = time.time()
+            for p in tmp_dir.glob("*.part.json"):
+                try:
+                    if (now - p.stat().st_mtime) < 120.0:
+                        return True
+                except OSError:
+                    pass
+        return False
 
     def persist_config(self) -> None:
         save_config(self.config_path, {
@@ -514,7 +552,12 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
 
         if parsed.path == "/api/health":
-            self._json_response({"ok": True, "version": VERSION})
+            self._json_response({
+                "ok": True,
+                "version": self.state.effective_version(),
+                "active_patch_tag": self.state.active_patch_tag,
+                "staged_patch_tag": self.state.staged_patch_tag,
+            })
         elif parsed.path == "/manifest.json":
             self._json_response({
                 "name": "WirelessUP",
@@ -563,6 +606,10 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             if self._require_remote_auth(query):
                 tag = urllib.parse.unquote(parsed.path[len("/api/updates/apk/") :])
                 self._handle_updates_apk_download(tag)
+        elif parsed.path.startswith("/api/updates/patch/android/"):
+            if self._require_remote_auth(query):
+                tag = urllib.parse.unquote(parsed.path[len("/api/updates/patch/android/") :])
+                self._handle_updates_android_patch_download(tag)
         elif parsed.path == "/api/download":
             if self._require_remote_auth(query):
                 scope = query.get("scope", ["receive"])[0]
@@ -641,6 +688,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._handle_updates_stay()
         elif parsed.path == "/api/updates/apply":
             self._handle_updates_apply()
+        elif parsed.path == "/api/updates/apply-staged":
+            self._handle_updates_apply_staged()
         elif parsed.path == "/api/updates/push-android":
             self._handle_updates_push_android()
         elif parsed.path == "/api/tour/complete":
@@ -762,15 +811,20 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
                 qr_svgs[url] = qr_svg.to_svg(url, module_px=6)
             except ValueError:
                 qr_svgs[url] = ""
+        eff_ver = self.state.effective_version()
+        eff_rt = self.state.effective_release_type()
         auto_tour = updater.determine_tour_trigger(
-            VERSION,
+            eff_ver,
             self.state.last_tour_major_version,
-            RELEASE_TYPE,
+            eff_rt,
             self.state.last_tour_tag,
         )
         self._json_response({
-            "version": VERSION,
-            "release_type": RELEASE_TYPE,
+            "version": eff_ver,
+            "release_type": eff_rt,
+            "shell_major": SHELL_MAJOR,
+            "active_patch_tag": self.state.active_patch_tag,
+            "staged_patch_tag": self.state.staged_patch_tag,
             "last_seen_version": self.state.last_seen_version,
             "last_tour_major_version": self.state.last_tour_major_version,
             "last_tour_tag": self.state.last_tour_tag,
@@ -1086,12 +1140,14 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         )
         self._json_response({"opened": opened, "path": str(target)})
 
+    def _updates_payload(self) -> dict:
+        return build_updates_status(self.state)
+
     def _handle_updates_get(self):
-        vm = self.state.updater
-        if vm is None:
+        if self.state.updater is None:
             self._json_error(500, "Updater unavailable")
             return
-        self._json_response(vm.get_status(skipped_version=self.state.skipped_version))
+        self._json_response(self._updates_payload())
 
     def _handle_updates_check(self):
         cl = int(self.headers.get("Content-Length", "0") or 0)
@@ -1102,7 +1158,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_error(500, "Updater unavailable")
             return
         vm.fetch_releases(timeout=8.0, silent=False)
-        st = vm.get_status(skipped_version=self.state.skipped_version)
+        st = self._updates_payload()
         self.state.events.publish("update_status", st)
         self._json_response(st)
 
@@ -1114,9 +1170,88 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         ver = str(body.get("version", "")).strip()
         self.state.skipped_version = updater.normalize_tag(ver) if ver else ""
         self.state.persist_config()
-        st = self.state.updater.get_status(skipped_version=self.state.skipped_version)
+        st = self._updates_payload()
         self.state.events.publish("update_status", st)
         self._json_response(st)
+
+    def _activate_patch(self, target_tag: str, ui_only: bool) -> dict:
+        pm = self.state.patcher
+        norm = updater.normalize_tag(target_tag)
+        self.state.active_patch_tag = norm
+        self.state.staged_patch_tag = pm.get_pending_tag() if pm else ""
+        if pm is not None and norm:
+            os.environ["WIRELESSUP_PATCH_DIR"] = str((pm.patches_dir / norm).resolve())
+            os.environ["WIRELESSUP_ACTIVE_PATCH_TAG"] = norm
+        else:
+            os.environ.pop("WIRELESSUP_PATCH_DIR", None)
+            os.environ.pop("WIRELESSUP_ACTIVE_PATCH_TAG", None)
+
+        eff_ver = self.state.effective_version()
+        if self.state.updater is not None:
+            self.state.updater.current_version = eff_ver
+            self.state.updater.current_tag = updater.normalize_tag(eff_ver)
+
+        if ui_only:
+            self.state.ui_html = load_ui_html()
+            if pm is not None and norm:
+                pm.confirm_boot_healthy(norm)
+            payload = {"ok": True, "mode": "ui_hot_reload", "tag": norm, "version": eff_ver}
+            self.state.events.publish("patch_applied", payload)
+            self.state.events.publish("update_status", self._updates_payload())
+            return payload
+
+        if getattr(sys, "frozen", False):
+            ok = updater.VersionManager.spawn_clean_relaunch(Path(sys.executable), ["--tray", "--silent"])
+            payload = {"ok": ok, "mode": "relaunch", "relaunching": ok, "tag": norm, "version": eff_ver}
+            self.state.events.publish("patch_applied", payload)
+            if ok and callable(self.state.on_request_exit):
+                threading.Timer(0.35, self.state.on_request_exit).start()
+            return payload
+
+        payload = {
+            "ok": True,
+            "mode": "next_launch",
+            "relaunching": False,
+            "tag": norm,
+            "version": eff_ver,
+            "message": "Patch promoted; restart WirelessUP to apply Python changes",
+        }
+        self.state.events.publish("patch_applied", payload)
+        self.state.events.publish("update_status", self._updates_payload())
+        return payload
+
+    def _handle_updates_apply_staged(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        cl = int(self.headers.get("Content-Length", "0") or 0)
+        if cl > 0:
+            self.rfile.read(cl)
+        pm = self.state.patcher
+        if pm is None:
+            self._json_error(500, "Patcher unavailable")
+            return
+        if self.state.has_active_transfers():
+            self._json_response(
+                {
+                    "ok": False,
+                    "busy": True,
+                    "error": "Transfer or pairing active — patch will apply on next launch",
+                },
+                status=409,
+            )
+            return
+        pend = pm.get_pending_tag()
+        if not pend:
+            self._json_error(400, "No staged patch ready")
+            return
+        prev_tag = self.state.active_patch_tag
+        ui_only = _is_ui_only_patch(pm, prev_tag, pend)
+        promoted = pm.promote_pending()
+        if not promoted:
+            self._json_error(400, "Failed to promote staged patch")
+            return
+        self._json_response(self._activate_patch(promoted, ui_only=ui_only))
 
     def _handle_updates_apply(self):
         if not self._is_authorized_local():
@@ -1124,12 +1259,52 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             return
         body = self._read_json_body() or {}
         tag = str(body.get("tag", "")).strip()
+        mode = str(body.get("mode", "auto")).strip().lower()
         vm = self.state.updater
+        pm = self.state.patcher
         if not tag or vm is None:
             self._json_error(400, "Missing release tag")
             return
+        norm = updater.normalize_tag(tag)
+
+        def _emit_progress(done_b: int, total_b: int) -> None:
+            pct = int((done_b * 100) / total_b) if total_b > 0 else 0
+            self.state.events.publish("patch_progress", {
+                "tag": norm,
+                "done": done_b,
+                "total": total_b,
+                "percent": min(100, max(0, pct)),
+            })
+
+        # Decide whether to apply as lightweight Small Hot-Patch vs full Major EXE binary swap
+        st = self._updates_payload()
+        rel = next((r for r in st.get("releases", []) if r["tag"] == norm), None)
+        can_patch = (
+            mode != "exe"
+            and pm is not None
+            and not pm.is_broken(norm)
+            and (
+                (rel is not None and rel.get("can_hot_patch"))
+                or (pm.patches_dir / norm / "manifest.json").is_file()
+            )
+        )
+        if can_patch and pm is not None:
+            try:
+                if not (pm.patches_dir / norm / "manifest.json").is_file():
+                    zip_path = vm.download_asset(norm, kind="pc_patch", on_progress=_emit_progress)
+                    expected_sha = (rel.get("pc_patch") or {}).get("sha256", "") if rel else ""
+                    pm.stage_patch_bytes(norm, zip_path.read_bytes(), expected_sha256=expected_sha)
+                prev_tag = self.state.active_patch_tag
+                ui_only = _is_ui_only_patch(pm, prev_tag, norm)
+                pm.switch_active_patch(norm)
+            except Exception as e:
+                self._json_error(400, str(e))
+                return
+            self._json_response(self._activate_patch(norm, ui_only=ui_only))
+            return
+
         try:
-            new_exe = vm.download_asset(tag, kind="exe")
+            new_exe = vm.download_asset(norm, kind="exe", on_progress=_emit_progress)
         except Exception as e:
             self._json_error(400, str(e))
             return
@@ -1143,7 +1318,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             return
         vm.cache_current_exe()
         ok = vm.spawn_windows_swap(new_exe, Path(sys.executable), os.getpid(), ["--tray", "--silent"])
-        self._json_response({"ok": ok, "swapping": ok, "tag": updater.normalize_tag(tag)})
+        self._json_response({"ok": ok, "swapping": ok, "tag": norm})
         if ok and callable(self.state.on_request_exit):
             threading.Timer(0.35, self.state.on_request_exit).start()
 
@@ -1159,6 +1334,18 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             return
         self._stream_file(apk_path, head_only=False, inline=False)
 
+    def _handle_updates_android_patch_download(self, tag: str):
+        vm = self.state.updater
+        if vm is None:
+            self._json_error(500, "Updater unavailable")
+            return
+        try:
+            patch_path = vm.download_asset(tag, kind="android_patch")
+        except Exception as e:
+            self._json_error(404, str(e))
+            return
+        self._stream_file(patch_path, head_only=False, inline=False)
+
     def _handle_updates_push_android(self):
         if not self._is_authorized_local():
             self._json_error(403, "Forbidden", close=True)
@@ -1169,17 +1356,32 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if not tag or vm is None:
             self._json_error(400, "Missing release tag")
             return
+        norm = updater.normalize_tag(tag)
+        st = self._updates_payload()
+        rel = next((r for r in st.get("releases", []) if r["tag"] == norm), None)
+        rel_type = str((rel or {}).get("release_type") or "small")
+        lan_patch_url = ""
+        lan_apk_url = ""
+        size = 0
         try:
-            apk_path = vm.download_asset(tag, kind="apk")
+            if rel_type == "small" and rel and rel.get("android_patch"):
+                p_path = vm.download_asset(norm, kind="android_patch")
+                size = p_path.stat().st_size
+                lan_patch_url = f"/api/updates/patch/android/{urllib.parse.quote(norm)}"
+            else:
+                apk_path = vm.download_asset(norm, kind="apk")
+                size = apk_path.stat().st_size
+                lan_apk_url = f"/api/updates/apk/{urllib.parse.quote(norm)}"
         except Exception as e:
             self._json_error(400, str(e))
             return
-        norm = updater.normalize_tag(tag)
         payload = {
             "tag": norm,
             "version": norm.lstrip("vV"),
-            "size": apk_path.stat().st_size,
-            "lan_apk_url": f"/api/updates/apk/{urllib.parse.quote(norm)}",
+            "release_type": rel_type,
+            "size": size,
+            "lan_apk_url": lan_apk_url,
+            "lan_patch_url": lan_patch_url,
         }
         self.state.events.publish("app_update", payload)
         self._json_response({"ok": True, **payload})
@@ -1191,14 +1393,16 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         cl = int(self.headers.get("Content-Length", "0") or 0)
         if cl > 0:
             self.rfile.read(cl)
-        self.state.last_seen_version = VERSION
-        self.state.last_tour_major_version = updater.parse_version(VERSION)[0]
-        self.state.last_tour_tag = updater.normalize_tag(VERSION)
+        eff_ver = self.state.effective_version()
+        eff_rt = self.state.effective_release_type()
+        self.state.last_seen_version = eff_ver
+        self.state.last_tour_major_version = updater.parse_version(eff_ver)[0]
+        self.state.last_tour_tag = updater.normalize_tag(eff_ver)
         self.state.persist_config()
         auto_tour = updater.determine_tour_trigger(
-            VERSION,
+            eff_ver,
             self.state.last_tour_major_version,
-            RELEASE_TYPE,
+            eff_rt,
             self.state.last_tour_tag,
         )
         self._json_response({
@@ -1525,6 +1729,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         dest = unique_dest_path(target_dir, filename)
         buf = bytearray(min(STREAM_BUF_SIZE, max(1, left)))
         mv = memoryview(buf)
+        self.state.active_legacy_uploads += 1
         try:
             with open(dest, "wb", buffering=STREAM_BUF_SIZE) as f:
                 while left > 0:
@@ -1536,6 +1741,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         except OSError as e:
             self._json_error(500, f"Gagal menyimpan file: {e}", close=True)
             return
+        finally:
+            self.state.active_legacy_uploads = max(0, self.state.active_legacy_uploads - 1)
         self.state.events.publish("files_changed", {"saved": dest.name})
         if self.state.history:
             try:
@@ -1601,10 +1808,139 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         self._json_response({"error": message}, status=status, close=close)
 
 
+def _is_ui_only_patch(pm: patcher.PatchManager, prev_tag: str, target_tag: str) -> bool:
+    if prev_tag and pm.only_ui_changed(prev_tag, target_tag):
+        return True
+    mf_files = pm.read_manifest(target_tag).get("files") or {}
+    if not isinstance(mf_files, dict) or not mf_files:
+        return False
+    py_keys = [k for k in mf_files if str(k).endswith(".py")]
+    if not py_keys:
+        return True
+    if not getattr(sys, "frozen", False):
+        base_dir = Path(__file__).resolve().parent
+        for k in py_keys:
+            fp = base_dir / k
+            if not fp.is_file():
+                return False
+            if hashlib.sha256(fp.read_bytes()).hexdigest().lower() != str(mf_files[k]).lower():
+                return False
+        return True
+    return False
+
+
+def build_updates_status(state: AppState) -> dict:
+    vm = state.updater
+    if vm is None:
+        return {}
+    st = vm.get_status(skipped_version=state.skipped_version)
+    pm = state.patcher
+    installed_patches = pm.list_installed_patches() if pm is not None else []
+    installed_tags = {p["tag"] for p in installed_patches}
+    staged_tag = pm.get_pending_tag() if pm is not None else ""
+    state.staged_patch_tag = staged_tag
+    eff_ver = state.effective_version()
+    cur_v = updater.parse_version(eff_ver)
+
+    st["current_version"] = eff_ver
+    st["current_tag"] = updater.normalize_tag(eff_ver)
+    st["shell_major"] = SHELL_MAJOR
+    st["active_patch_tag"] = state.active_patch_tag
+    st["staged_patch_tag"] = staged_tag
+    st["cached_patches"] = [p["tag"] for p in installed_patches]
+
+    seen_tags = set()
+    for rel in st.get("releases", []):
+        tag = rel["tag"]
+        seen_tags.add(tag)
+        has_patch = bool(rel.get("pc_patch") and rel["pc_patch"].get("url"))
+        cached_patch = tag in installed_tags
+        broken_patch = pm.is_broken(tag) if pm is not None else False
+        same_major = updater.parse_version(tag)[0] == SHELL_MAJOR
+        rel["has_patch"] = has_patch
+        rel["cached_patch"] = cached_patch
+        rel["broken_patch"] = broken_patch
+        rel["can_hot_patch"] = bool(
+            rel.get("release_type") == "small"
+            and same_major
+            and (has_patch or cached_patch)
+            and not broken_patch
+        )
+        rv = updater.parse_version(tag)
+        rel["relation"] = "current" if rv == cur_v else ("newer" if rv > cur_v else "older")
+
+    for p in installed_patches:
+        if p["tag"] in seen_tags:
+            continue
+        rv = updater.parse_version(p["tag"])
+        st["releases"].append({
+            "tag": p["tag"],
+            "version": p["version"],
+            "release_type": p.get("release_type", "small"),
+            "urgent": False,
+            "published_at": "",
+            "notes": "Offline cached hot-patch",
+            "exe": None,
+            "apk": None,
+            "pc_patch": None,
+            "android_patch": None,
+            "cached_exe": False,
+            "cached_apk": False,
+            "has_patch": False,
+            "cached_patch": True,
+            "broken_patch": False,
+            "can_hot_patch": True,
+            "relation": "current" if rv == cur_v else ("newer" if rv > cur_v else "older"),
+        })
+    st["releases"].sort(key=lambda r: updater.parse_version(r["tag"]), reverse=True)
+    return st
+
+
+def run_background_stage(state: AppState) -> str:
+    """Silent background check + atomic staging of newer Small Updates into pending_patch.json."""
+    vm = state.updater
+    pm = state.patcher
+    if vm is None:
+        return ""
+    rels = vm.fetch_releases(timeout=6.0, silent=True)
+    staged = ""
+    if pm is not None and rels:
+        cur_v = updater.parse_version(state.effective_version())
+        skip_tag = updater.normalize_tag(state.skipped_version) if state.skipped_version else ""
+        for rel in rels:
+            tag = rel["tag"]
+            if updater.parse_version(tag) <= cur_v:
+                break
+            if tag == skip_tag or tag == state.active_patch_tag or tag == pm.get_pending_tag():
+                continue
+            if rel.get("release_type") != "small":
+                continue
+            if updater.parse_version(tag)[0] != SHELL_MAJOR:
+                continue
+            pc_patch = rel.get("pc_patch")
+            if not pc_patch or not pc_patch.get("url") or pm.is_broken(tag):
+                continue
+            try:
+                zip_path = vm.download_asset(tag, kind="pc_patch")
+                pm.stage_patch_bytes(tag, zip_path.read_bytes(), expected_sha256=pc_patch.get("sha256", ""))
+                staged = pm.get_pending_tag()
+                state.staged_patch_tag = staged
+            except Exception:
+                pass
+            break
+    state.events.publish("update_status", build_updates_status(state))
+    return staged
+
+
 def load_ui_html() -> str:
-    ui_path = RESOURCE_DIR / "ui.html"
-    if ui_path.is_file():
-        return ui_path.read_text(encoding="utf-8")
+    patch_dir = os.environ.get("WIRELESSUP_PATCH_DIR", "").strip()
+    if patch_dir:
+        patched_ui = Path(patch_dir) / "ui.html"
+        if patched_ui.is_file():
+            return patched_ui.read_text(encoding="utf-8")
+    for candidate in (RESOURCE_DIR / "ui.html", Path(__file__).resolve().parent / "ui.html"):
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
     return "<!DOCTYPE html><html><body><h1>WirelessUP ui.html missing</h1></body></html>"
 
 
@@ -1616,6 +1952,7 @@ def create_server(
     local_token: str | None = None,
     ui_html_override: str | None = None,
     initial_shares: list[Path] | None = None,
+    patch_manager: patcher.PatchManager | None = None,
 ) -> tuple[FastThreadingHTTPServer, AppState]:
     cfg_file = config_path or DEFAULT_CONFIG_FILE
     default_dir = (root_dir if root_dir is not None else APP_DIR / "From HP").resolve()
@@ -1640,6 +1977,13 @@ def create_server(
     shares = ShareRegistry()
     if initial_shares:
         shares.add_paths(initial_shares)
+
+    pm = patch_manager if patch_manager is not None else patcher.PatchManager(shell_major=SHELL_MAJOR)
+    env_active_tag = updater.normalize_tag(os.environ.get("WIRELESSUP_ACTIVE_PATCH_TAG", ""))
+    active_tag = env_active_tag or pm.get_active_state().get("active_tag", "")
+    if active_tag and not (pm.patches_dir / active_tag / "manifest.json").is_file():
+        active_tag = ""
+    staged_tag = pm.get_pending_tag()
 
     state = AppState(
         receive_dir=recv,
@@ -1673,9 +2017,13 @@ def create_server(
         phone_notifs=PhoneNotifStore(max_items=15),
         drag_enabled=bool(cfg.get("drag_enabled", True)),
         lang=str(cfg.get("lang", "en")),
-        updater=updater.VersionManager(VERSION),
+        patcher=pm,
+        active_patch_tag=active_tag,
+        staged_patch_tag=staged_tag,
+        updater=None,
         ui_html=ui_html_override if ui_html_override is not None else load_ui_html(),
     )
+    state.updater = updater.VersionManager(state.effective_version())
     handler = partial(WirelessUPHandler, state=state)
 
     bind_port = port
@@ -1911,6 +2259,8 @@ def start_server():
         port=args.port,
         initial_shares=send_paths,
     )
+    if state.patcher is not None and state.active_patch_tag:
+        state.patcher.confirm_boot_healthy(state.active_patch_tag)
     write_state_file(DEFAULT_STATE_FILE, state.port, state.local_token)
 
     def _disc_payload() -> dict:
@@ -1945,15 +2295,14 @@ def start_server():
     if state.updater is not None:
         state.updater.cache_current_exe()
 
-        def _silent_update_check() -> None:
+        def _silent_update_stage() -> None:
             try:
-                state.updater.fetch_releases(timeout=6.0, silent=True)
-                st = state.updater.get_status(skipped_version=state.skipped_version)
-                state.events.publish("update_status", st)
+                run_background_stage(state)
             except Exception:
                 pass
 
-        threading.Timer(3.0, _silent_update_check).start()
+        # Zero-wait startup: defer background update check & silent staging by 2.5s
+        threading.Timer(2.5, _silent_update_stage).start()
 
     use_tray = args.tray or getattr(sys, "frozen", False)
     try:

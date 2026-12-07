@@ -569,10 +569,10 @@ class TestWirelessUPServer(unittest.TestCase):
             # Fresh install config -> auto_tour == "onboarding"
             conn.request("GET", "/api/info")
             info1 = json.loads(conn.getresponse().read())
-            self.assertEqual(info1["version"], "6.0.1")
+            self.assertEqual(info1["version"], "7.0.0")
             self.assertEqual(info1["auto_tour"], "onboarding")
             self.assertEqual(info1["last_tour_major_version"], 0)
-            self.assertEqual(info1["release_type"], "small")
+            self.assertEqual(info1["release_type"], "major")
 
             # Complete / skip tour -> persisted, anti-loop returns "none"
             conn.request(
@@ -585,7 +585,7 @@ class TestWirelessUPServer(unittest.TestCase):
             body_done = json.loads(r_done.read())
             self.assertEqual(r_done.status, 200)
             self.assertEqual(body_done["auto_tour"], "none")
-            self.assertEqual(body_done["last_tour_major_version"], 6)
+            self.assertEqual(body_done["last_tour_major_version"], 7)
 
             # Subsequent /api/info never re-triggers tour
             conn.request("GET", "/api/info")
@@ -594,10 +594,154 @@ class TestWirelessUPServer(unittest.TestCase):
 
             # Persisted on disk so restart sees Small Update as "none"
             saved_cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
-            self.assertEqual(saved_cfg["last_tour_major_version"], 6)
+            self.assertEqual(saved_cfg["last_tour_major_version"], 7)
             self.assertEqual(saved_cfg["last_seen_version"], WirelessUP.VERSION)
         finally:
             conn.close()
+
+    def test_background_staging_apply_staged_hot_reload_and_busy_guard(self):
+        import io
+        import os
+        import zipfile
+        import patcher
+
+        patches_dir = Path(self.tmp.name) / "patches"
+        pm = patcher.PatchManager(patches_dir=patches_dir, shell_major=7)
+
+        # Build a valid UI-only v7.0.1 patch zip
+        ui_bytes = b"<!DOCTYPE html><html><body>PATCHED-UI-701</body></html>"
+        import hashlib
+        ui_hash = hashlib.sha256(ui_bytes).hexdigest()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps({
+                "platform": "pc",
+                "version": "7.0.1",
+                "tag": "v7.0.1",
+                "release_type": "small",
+                "urgent": False,
+                "min_shell_major": 7,
+                "files": {"ui.html": ui_hash},
+            }))
+            zf.writestr("ui.html", ui_bytes)
+        zip_raw = buf.getvalue()
+        pm.stage_patch_bytes("v7.0.1", zip_raw)
+
+        # Pre-seed tour completed on v7.0.0 so Small Update v7.0.1 MUST stay silent (auto_tour == "none")
+        cfg_file = Path(self.tmp.name) / "hotpatch_cfg.json"
+        cfg_file.write_text(json.dumps({
+            "receive_dir": str(self.root),
+            "share_dir": str(self.root),
+            "last_seen_version": "7.0.0",
+            "last_tour_major_version": 7,
+            "last_tour_tag": "v7.0.0",
+        }), encoding="utf-8")
+
+        old_patch_env = os.environ.get("WIRELESSUP_PATCH_DIR")
+        srv, st = WirelessUP.create_server(
+            root_dir=self.root,
+            config_path=cfg_file,
+            port=0,
+            local_token=self.token,
+            patch_manager=pm,
+        )
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+
+            # 1) /api/updates reports staged_patch_tag == v7.0.1
+            conn.request("GET", "/api/updates")
+            up_st = json.loads(conn.getresponse().read())
+            self.assertEqual(up_st["staged_patch_tag"], "v7.0.1")
+            self.assertEqual(up_st["shell_major"], 7)
+
+            # 2) Busy guard: active pairing request -> 409 Conflict
+            pend = st.devices.create_pending("BusyPhone", "192.168.1.55")
+            conn.request(
+                "POST",
+                "/api/updates/apply-staged",
+                body=b"{}",
+                headers={"Content-Type": "application/json", "X-Local-Token": self.token},
+            )
+            r_busy = conn.getresponse()
+            body_busy = json.loads(r_busy.read())
+            self.assertEqual(r_busy.status, 409)
+            self.assertTrue(body_busy.get("busy"))
+            st.devices.approve_pending(pend["request_id"])
+
+            # 3) Apply staged UI-only patch -> instant in-memory hot-reload (<100ms)
+            conn.request(
+                "POST",
+                "/api/updates/apply-staged",
+                body=b"{}",
+                headers={"Content-Type": "application/json", "X-Local-Token": self.token},
+            )
+            r_ok = conn.getresponse()
+            body_ok = json.loads(r_ok.read())
+            self.assertEqual(r_ok.status, 200)
+            self.assertTrue(body_ok["ok"])
+            self.assertEqual(body_ok["mode"], "ui_hot_reload")
+            self.assertEqual(body_ok["tag"], "v7.0.1")
+
+            # 4) Root "/" immediately serves patched UI, and Small Update tour stays silent!
+            conn.request("GET", "/")
+            r_ui = conn.getresponse()
+            self.assertIn("PATCHED-UI-701", r_ui.read().decode("utf-8"))
+
+            conn.request("GET", "/api/info")
+            info = json.loads(conn.getresponse().read())
+            self.assertEqual(info["version"], "7.0.1")
+            self.assertEqual(info["release_type"], "small")
+            self.assertEqual(info["auto_tour"], "none")
+            conn.close()
+        finally:
+            if old_patch_env is None:
+                os.environ.pop("WIRELESSUP_PATCH_DIR", None)
+            else:
+                os.environ["WIRELESSUP_PATCH_DIR"] = old_patch_env
+            srv.shutdown()
+            srv.server_close()
+
+    def test_launcher_patch_dir_finder_and_crash_rollback(self):
+        import io
+        import zipfile
+        import hashlib
+        import patcher
+        import launcher
+
+        patches_dir = Path(self.tmp.name) / "launcher_patches"
+        pm = patcher.PatchManager(patches_dir=patches_dir, shell_major=7)
+
+        # Stage a patch with broken WirelessUP.py SyntaxError
+        bad_py = b"def broken(:\n    pass\n"
+        ui_b = b"<html>ok</html>"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps({
+                "platform": "pc",
+                "version": "7.0.9",
+                "tag": "v7.0.9",
+                "release_type": "small",
+                "min_shell_major": 7,
+                "files": {
+                    "WirelessUP.py": hashlib.sha256(bad_py).hexdigest(),
+                    "ui.html": hashlib.sha256(ui_b).hexdigest(),
+                },
+            }))
+            zf.writestr("WirelessUP.py", bad_py)
+            zf.writestr("ui.html", ui_b)
+        pm.stage_patch_bytes("v7.0.9", buf.getvalue())
+
+        # Promote pending -> active_tag=v7.0.9 pending_verify=True
+        promoted = launcher.prepare_boot_patch(pm)
+        self.assertEqual(promoted, "v7.0.9")
+
+        # Simulated crash -> launcher crash-loop guard on next prepare_boot_patch quarantines v7.0.9!
+        fallback = launcher.prepare_boot_patch(pm)
+        self.assertEqual(fallback, "")
+        self.assertTrue(pm.is_broken("v7.0.9"))
+        self.assertEqual(pm.get_active_state()["active_tag"], "")
 
 
 if __name__ == "__main__":
