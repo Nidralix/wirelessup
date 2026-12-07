@@ -430,7 +430,42 @@ body {
     <div class="muted" id="upd-msg" style="font-size:12px;margin-bottom:8px"></div>
     <ul class="list" id="upd-list"></ul>
   </section>
+
+  <section class="card hidden" id="devices-card">
+    <div class="card-head">
+      <span class="label" data-i18n="dev_lbl">Trusted Devices &amp; USB Tunnel</span>
+      <button class="btn btn-sm btn-danger" onclick="forgetAllDevices()" data-i18n="forget_all">Forget All</button>
+    </div>
+    <div class="clip-tools">
+      <label class="chk"><input type="checkbox" id="req-pair-chk" onchange="toggleSetting('require_pairing', this.checked)"><span data-i18n="req_pair_lbl">Require PIN / Approve for new devices</span></label>
+      <label class="chk"><input type="checkbox" id="usb-tun-chk" onchange="toggleSetting('usb_tunnel_enabled', this.checked)"><span data-i18n="usb_tun_lbl">Auto USB Tunnel (ADB)</span></label>
+      <span class="badge hidden" id="usb-badge" style="color:var(--ok)">USB</span>
+    </div>
+    <ul class="list" id="pending-dev-list" style="margin-bottom:8px"></ul>
+    <ul class="list" id="trusted-dev-list"></ul>
+  </section>
+
+  <section class="card hidden" id="history-card">
+    <div class="card-head">
+      <span class="label" data-i18n="hist_lbl">Transfer History (Last 20)</span>
+      <button class="btn btn-sm btn-danger" onclick="clearHistory()" data-i18n="clear">Clear</button>
+    </div>
+    <ul class="list" id="history-list"></ul>
+  </section>
 </main>
+
+<div class="modal hidden" id="pair-modal">
+  <div class="modal-box" style="max-width:380px">
+    <div class="modal-head"><span class="row-name" data-i18n="pair_title">Device Pairing Required</span></div>
+    <div class="modal-body" style="text-align:left;display:flex;flex-direction:column;gap:10px">
+      <p class="muted" id="pair-status-msg" data-i18n="pair_hint">Approve this device on your PC Dashboard or enter the 4-digit PIN shown on PC.</p>
+      <div class="clip-form" style="margin:0">
+        <input class="clip-input" id="pair-pin-in" type="text" maxlength="4" placeholder="4-digit PIN">
+        <button class="btn btn-primary" type="button" onclick="submitPairPin()" data-i18n="verify">Verify</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="modal hidden" id="preview-modal" onclick="if(event.target===this)closePreview()">
   <div class="modal-box">
@@ -476,6 +511,10 @@ const I18N = {
     upd_lbl: "Versions & Updates (PC / Android)", upd_check: "Check Updates", upd_update: "Update",
     upd_rollback: "Rollback", upd_stay: "Stay", upd_push_apk: "Push APK", upd_installed: "Installed",
     upd_cached: "Offline ready", upd_none: "No releases fetched yet. Click Check Updates.", upd_avail: "Update",
+    dev_lbl: "Trusted Devices & USB Tunnel", forget_all: "Forget All", forget_one: "Forget", approve: "Approve",
+    req_pair_lbl: "Require PIN / Approve for new devices", usb_tun_lbl: "Auto USB Tunnel (ADB)",
+    no_devices: "No trusted devices yet", hist_lbl: "Transfer History (Last 20)", no_history: "No recent transfers",
+    resend: "Re-send", pair_title: "Device Pairing Required", pair_hint: "Approve this device on your PC Dashboard or enter the 4-digit PIN shown on PC.", verify: "Verify",
     reload: "Reload", close: "Close", download: "Download", open: "Open", remove: "Remove",
     no_notes: "No clipboard items yet", no_files: "No files yet", phone_src: "Phone", pc_src: "PC",
     clip_img_sent: "Image sent", clip_txt_sent: "Text sent", clip_empty: "Clipboard empty",
@@ -499,6 +538,10 @@ const I18N = {
     upd_lbl: "版本与更新 (电脑 / 安卓)", upd_check: "检查更新", upd_update: "更新",
     upd_rollback: "回退", upd_stay: "保持当前", upd_push_apk: "推送 APK 到手机", upd_installed: "当前版本",
     upd_cached: "本地缓存可用", upd_none: "暂无版本记录，点击检查更新。", upd_avail: "可更新",
+    dev_lbl: "已信任设备与 USB 隧道", forget_all: "全部忘记", forget_one: "忘记", approve: "允许",
+    req_pair_lbl: "新设备首次连接需要 PIN / 确认", usb_tun_lbl: "自动 USB 隧道 (ADB)",
+    no_devices: "暂无已信任设备", hist_lbl: "传输历史 (最近 20 条)", no_history: "暂无传输记录",
+    resend: "重发", pair_title: "需要设备配对", pair_hint: "请在电脑端点击允许，或输入电脑显示的 4 位 PIN 码。", verify: "验证",
     reload: "刷新", close: "关闭", download: "下载", open: "打开", remove: "删除",
     no_notes: "暂无剪贴板记录", no_files: "暂无文件", phone_src: "手机", pc_src: "电脑",
     clip_img_sent: "截图/图片已发送", clip_txt_sent: "文字已发送", clip_empty: "剪贴板为空",
@@ -522,6 +565,10 @@ const I18N = {
     upd_lbl: "버전 및 업데이트 (PC / Android)", upd_check: "업데이트 확인", upd_update: "업데이트",
     upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "휴대폰에 APK 전송", upd_installed: "설치됨",
     upd_cached: "오프라인 캐시됨", upd_none: "가져온 릴리스 없음. 업데이트 확인을 클릭하세요.", upd_avail: "업데이트",
+    dev_lbl: "신뢰할 수 있는 기기 및 USB 터널", forget_all: "모두 삭제", forget_one: "삭제", approve: "승인",
+    req_pair_lbl: "새 기기 연결 시 PIN / 승인 필요", usb_tun_lbl: "자동 USB 터널 (ADB)",
+    no_devices: "등록된 기기 없음", hist_lbl: "전송 기록 (최근 20건)", no_history: "전송 기록 없음",
+    resend: "다시 보내기", pair_title: "기기 페어링 필요", pair_hint: "PC 대시보드에서 승인하거나 PC에 표시된 4자리 PIN을 입력하세요.", verify: "확인",
     reload: "새로고침", close: "닫기", download: "다운로드", open: "열기", remove: "삭제",
     no_notes: "클립보드 기록 없음", no_files: "파일 없음", phone_src: "휴대폰", pc_src: "PC",
     clip_img_sent: "이미지 전송됨", clip_txt_sent: "텍스트 전송됨", clip_empty: "클립보드 비어 있음",
@@ -545,6 +592,10 @@ const I18N = {
     upd_lbl: "Versi & Pembaruan (PC / Android)", upd_check: "Cek Update", upd_update: "Update",
     upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK ke HP", upd_installed: "Terpasang",
     upd_cached: "Siap offline", upd_none: "Belum ada daftar rilis. Klik Cek Update.", upd_avail: "Update",
+    dev_lbl: "Perangkat Terpercaya & USB Tunnel", forget_all: "Lupakan Semua", forget_one: "Lupakan", approve: "Izinkan",
+    req_pair_lbl: "Wajib PIN / Izin untuk perangkat baru", usb_tun_lbl: "Auto USB Tunnel (ADB)",
+    no_devices: "Belum ada perangkat terpercaya", hist_lbl: "Riwayat Transfer (20 Terakhir)", no_history: "Belum ada riwayat transfer",
+    resend: "Kirim ulang", pair_title: "Perlu Pairing Perangkat", pair_hint: "Klik Izinkan di Dashboard PC atau masukkan PIN 4 digit yang muncul di PC.", verify: "Verifikasi",
     reload: "Muat ulang", close: "Tutup", download: "Unduh", open: "Buka", remove: "Hapus",
     no_notes: "Belum ada catatan", no_files: "Belum ada file", phone_src: "HP", pc_src: "Laptop",
     clip_img_sent: "Gambar terkirim", clip_txt_sent: "Teks terkirim", clip_empty: "Clipboard kosong",
@@ -565,6 +616,22 @@ let cachedClips = [];
 let cachedShelf = [];
 let cachedFiles = [];
 let cachedUpdates = null;
+let cachedDevices = null;
+let cachedHistory = [];
+let DEVICE_TOKEN = localStorage.getItem("wup_dev_tok") || "";
+let activePairReqId = "";
+let pairPollTimer = null;
+
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  if (IS_LOCAL && LOCAL_TOKEN) h["X-Local-Token"] = LOCAL_TOKEN;
+  if (!IS_LOCAL && DEVICE_TOKEN) h["X-Device-Token"] = DEVICE_TOKEN;
+  return h;
+}
+function withDt(url) {
+  if (IS_LOCAL || !DEVICE_TOKEN) return url;
+  return url + (url.includes("?") ? "&" : "?") + "dt=" + encodeURIComponent(DEVICE_TOKEN);
+}
 
 function tr() { return I18N[lang] || I18N.en; }
 
@@ -588,6 +655,8 @@ function applyLanguage() {
   renderFiles(cachedFiles);
   renderOpenAppControls();
   if (cachedUpdates) renderUpdates(cachedUpdates);
+  if (cachedDevices) renderDevices(cachedDevices);
+  renderHistory(cachedHistory);
 }
 
 async function changeLang(newLang) {
@@ -642,13 +711,27 @@ async function initApp() {
     showEl("clear-clip-btn", true);
     showEl("laptop-clip-tools", true);
     showEl("updates-card", true);
+    showEl("devices-card", true);
+    showEl("history-card", true);
   } else {
     showEl("phone-upload-card", true);
   }
   applyLanguage();
   bindClipboardPaste();
   await refreshInfo();
-  await Promise.all([loadInbox(false), loadClipboard(), loadShelf(), loadDir(""), IS_LOCAL ? loadUpdates() : Promise.resolve()]);
+  if (!IS_LOCAL && serverInfo && serverInfo.require_pairing) {
+    const testRes = await fetch("/api/inbox", { headers: authHeaders() });
+    if (testRes.status === 401) {
+      await startBrowserPairing();
+      return;
+    }
+  }
+  await Promise.all([
+    loadInbox(false), loadClipboard(), loadShelf(), loadDir(""),
+    IS_LOCAL ? loadUpdates() : Promise.resolve(),
+    IS_LOCAL ? loadDevices() : Promise.resolve(),
+    IS_LOCAL ? loadHistory() : Promise.resolve(),
+  ]);
   connectSSE();
   bindPhoneUpload();
 }
@@ -678,10 +761,10 @@ async function sendClipboardImageFile(input) {
 async function uploadClipImageBlob(blob, name) {
   await fetch("/api/clipboard/image", {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": blob.type || "image/png",
       "X-File-Name": encodeURIComponent(name || "image.png"),
-    },
+    }),
     body: blob,
   });
 }
@@ -701,6 +784,14 @@ async function refreshInfo() {
       document.getElementById("auto-copy-chk").checked = Boolean(serverInfo.auto_copy_clipboard);
       document.getElementById("auto-push-chk").checked = Boolean(serverInfo.auto_push_clipboard);
       document.getElementById("auto-open-chk").checked = Boolean(serverInfo.auto_open_received);
+      document.getElementById("req-pair-chk").checked = Boolean(serverInfo.require_pairing);
+      document.getElementById("usb-tun-chk").checked = Boolean(serverInfo.usb_tunnel_enabled);
+      const usbB = document.getElementById("usb-badge");
+      if (usbB) {
+        const cnt = (serverInfo.usb_serials || []).length;
+        usbB.textContent = cnt > 0 ? `USB (${cnt})` : "USB";
+        usbB.classList.toggle("hidden", cnt === 0);
+      }
       renderOpenAppControls();
       renderQr(activeUrl && serverInfo.urls.includes(activeUrl) ? activeUrl : serverInfo.urls[0]);
     }
@@ -887,6 +978,143 @@ async function pushAndroidApk(tag, btn) {
   } finally { btn.disabled = false; btn.textContent = old; }
 }
 
+async function loadDevices() {
+  try { renderDevices(await (await fetch("/api/devices", { headers: authHeaders() })).json()); } catch (_) {}
+}
+
+function renderDevices(data) {
+  if (!IS_LOCAL || !data) return;
+  cachedDevices = data;
+  const d = tr();
+  const pendEl = document.getElementById("pending-dev-list");
+  const pend = data.pending || [];
+  pendEl.innerHTML = pend.map(p => `<li class="row" style="border-color:#14532d">
+    <span class="badge" style="color:var(--ok)">PIN ${esc(p.pin)}</span>
+    <div class="row-info"><div class="row-name">${esc(p.name)}</div><div class="row-sub">${esc(p.ip)}</div></div>
+    <div class="row-acts"><button class="btn btn-sm btn-primary" data-id="${esc(p.request_id)}" onclick="approveDevice(this.dataset.id)">${esc(d.approve)}</button></div>
+  </li>`).join("");
+
+  const listEl = document.getElementById("trusted-dev-list");
+  const devs = data.devices || [];
+  if (!devs.length) {
+    listEl.innerHTML = `<li class="empty">${esc(d.no_devices)}</li>`;
+    return;
+  }
+  listEl.innerHTML = devs.map(dev => `<li class="row">
+    <span class="badge">DEV</span>
+    <div class="row-info"><div class="row-name">${esc(dev.name)}</div><div class="row-sub">${esc(dev.ip || "-")}</div></div>
+    <div class="row-acts"><button class="btn btn-sm btn-danger" data-id="${esc(dev.id)}" onclick="forgetDevice(this.dataset.id)">${esc(d.forget_one)}</button></div>
+  </li>`).join("");
+}
+
+async function approveDevice(reqId) {
+  const res = await fetch("/api/pair/approve", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ request_id: reqId }),
+  });
+  if (res.ok) renderDevices(await res.json());
+}
+
+async function forgetDevice(id) {
+  const res = await fetch("/api/devices?id=" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() });
+  if (res.ok) renderDevices(await res.json());
+}
+
+async function forgetAllDevices() {
+  const res = await fetch("/api/devices", { method: "DELETE", headers: authHeaders() });
+  if (res.ok) renderDevices(await res.json());
+}
+
+async function startBrowserPairing() {
+  showEl("pair-modal", true);
+  const res = await fetch("/api/pair/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ device_name: navigator.platform || "Phone Browser" }),
+  });
+  const data = await res.json();
+  activePairReqId = data.request_id || "";
+  if (pairPollTimer) clearInterval(pairPollTimer);
+  pairPollTimer = setInterval(async () => {
+    if (!activePairReqId) return;
+    try {
+      const st = await (await fetch("/api/pair/status?id=" + encodeURIComponent(activePairReqId))).json();
+      if (st.paired && st.token) {
+        clearInterval(pairPollTimer);
+        DEVICE_TOKEN = st.token;
+        localStorage.setItem("wup_dev_tok", DEVICE_TOKEN);
+        showEl("pair-modal", false);
+        location.reload();
+      }
+    } catch (_) {}
+  }, 1500);
+}
+
+async function submitPairPin() {
+  const pin = (document.getElementById("pair-pin-in").value || "").trim();
+  if (!activePairReqId || !pin) return;
+  const res = await fetch("/api/pair/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: activePairReqId, pin }),
+  });
+  const data = await res.json();
+  if (res.ok && data.token) {
+    if (pairPollTimer) clearInterval(pairPollTimer);
+    DEVICE_TOKEN = data.token;
+    localStorage.setItem("wup_dev_tok", DEVICE_TOKEN);
+    showEl("pair-modal", false);
+    location.reload();
+  } else {
+    document.getElementById("pair-status-msg").textContent = data.error || "Invalid PIN";
+  }
+}
+
+async function loadHistory() {
+  try { renderHistory((await (await fetch("/api/history", { headers: authHeaders() })).json()).items || []); } catch (_) {}
+}
+
+function renderHistory(items) {
+  if (!IS_LOCAL) return;
+  cachedHistory = items || [];
+  const d = tr();
+  const el = document.getElementById("history-list");
+  if (!el) return;
+  if (!cachedHistory.length) {
+    el.innerHTML = `<li class="empty">${esc(d.no_history)}</li>`;
+    return;
+  }
+  el.innerHTML = cachedHistory.map(it => {
+    const dir = it.direction === "pc_to_phone" ? "PC→HP" : "HP→PC";
+    const openBtn = it.path && it.direction === "phone_to_pc"
+      ? `<button class="btn btn-sm" data-path="${esc(it.path)}" onclick="openLocalFile(this.dataset.path)">${esc(d.open_local)}</button>` : "";
+    const resendBtn = it.path
+      ? `<button class="btn btn-sm" data-id="${esc(it.id)}" onclick="resendHistory(this.dataset.id)">${esc(d.resend)}</button>` : "";
+    return `<li class="row">
+      <span class="badge">${dir}</span>
+      <div class="row-info"><div class="row-name">${esc(it.name)}</div><div class="row-sub">${fmtSize(it.size)}</div></div>
+      <div class="row-acts">${openBtn}${resendBtn}<button class="btn btn-sm btn-danger" data-id="${esc(it.id)}" onclick="deleteHistoryItem(this.dataset.id)">${esc(d.remove)}</button></div>
+    </li>`;
+  }).join("");
+}
+
+async function resendHistory(id) {
+  await fetch("/api/history/resend", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ id }),
+  });
+}
+async function deleteHistoryItem(id) {
+  const res = await fetch("/api/history?id=" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() });
+  if (res.ok) renderHistory((await res.json()).items || []);
+}
+async function clearHistory() {
+  const res = await fetch("/api/history", { method: "DELETE", headers: authHeaders() });
+  if (res.ok) renderHistory([]);
+}
+
 function renderQr(url) {
   if (!serverInfo) return;
   activeUrl = url || "";
@@ -932,7 +1160,7 @@ function closePreview() { document.getElementById("preview-body").innerHTML = ""
 function connectSSE() {
   const pill = document.getElementById("conn-pill");
   const label = document.getElementById("conn-text");
-  const es = new EventSource("/api/events");
+  const es = new EventSource(withDt("/api/events"));
   es.addEventListener("ready", () => {
     sseConnected = true;
     pill.classList.add("live");
@@ -944,6 +1172,8 @@ function connectSSE() {
   es.addEventListener("config_changed", () => { refreshInfo(); loadDir(""); });
   es.addEventListener("files_changed", () => loadDir(currentPath));
   es.addEventListener("update_status", (e) => { try { if (IS_LOCAL) renderUpdates(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener("devices_changed", (e) => { try { if (IS_LOCAL) renderDevices(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener("history", (e) => { try { if (IS_LOCAL) renderHistory(JSON.parse(e.data).items || []); } catch (_) {} });
   es.onerror = () => {
     sseConnected = false;
     pill.classList.remove("live");
@@ -974,7 +1204,7 @@ async function pickDir(target, btn) {
 }
 
 async function loadInbox(notifyNew) {
-  try { renderInbox((await (await fetch("/api/inbox")).json()).items || [], notifyNew); } catch (_) {}
+  try { renderInbox((await (await fetch("/api/inbox", { headers: authHeaders() })).json()).items || [], notifyNew); } catch (_) {}
 }
 
 function renderInbox(items, notifyNew) {
@@ -1022,7 +1252,7 @@ async function removeInboxItem(id) { await fetch("/api/inbox?id=" + encodeURICom
 async function clearInbox() { await fetch("/api/inbox", { method: "DELETE", headers: { "X-Local-Token": LOCAL_TOKEN } }); }
 
 async function loadClipboard() {
-  try { renderClipboard((await (await fetch("/api/clipboard")).json()).items || []); } catch (_) {}
+  try { renderClipboard((await (await fetch("/api/clipboard", { headers: authHeaders() })).json()).items || []); } catch (_) {}
 }
 
 function renderClipboard(items) {
@@ -1070,7 +1300,7 @@ async function sendClipboardText(e) {
   if (!text) return false;
   const res = await fetch("/api/clipboard", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ text }),
   });
   if (res.ok) inp.value = "";
@@ -1121,7 +1351,7 @@ async function dispatchShelf(zipAll) { await fetch(zipAll ? "/api/shelf/zip-send
 
 async function loadDir(path) {
   currentPath = path;
-  const res = await fetch(`/api/list?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(path)}`);
+  const res = await fetch(`/api/list?scope=${BROWSE_SCOPE}&path=${encodeURIComponent(path)}`, { headers: authHeaders() });
   if (!res.ok) return;
   const data = await res.json();
   renderBreadcrumb(data.path || "", data.root_name || "Root");
@@ -1203,7 +1433,7 @@ async function uploadParallelChunked(file) {
   const fillEl = item.querySelector(".bar-fill");
   const initRes = await fetch("/api/upload/init", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ path: "", filename: file.name, size: file.size, last_modified: file.lastModified || 0, chunk_size: CHUNK_SIZE }),
   });
   if (!initRes.ok) { statEl.textContent = d.failed_start; return; }
@@ -1240,6 +1470,7 @@ async function uploadParallelChunked(file) {
           const xhr = new XMLHttpRequest();
           xhr.open("PUT", `/api/upload/chunk?id=${encodeURIComponent(session.upload_id)}&index=${chunk.idx}&offset=${chunk.start}`);
           xhr.setRequestHeader("Content-Type", "application/octet-stream");
+          if (!IS_LOCAL && DEVICE_TOKEN) xhr.setRequestHeader("X-Device-Token", DEVICE_TOKEN);
           xhr.upload.onprogress = (e) => { if (e.lengthComputable) { inFlightBytes.set(chunk.idx, e.loaded); updateProgress(); } };
           xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error("HTTP " + xhr.status)));
           xhr.onerror = () => reject(new Error("Network error"));
@@ -1264,7 +1495,7 @@ async function uploadParallelChunked(file) {
     }));
     const compRes = await fetch("/api/upload/complete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ upload_id: session.upload_id }),
     });
     if (!compRes.ok) throw new Error("Finalize failed");

@@ -28,6 +28,7 @@ from typing import Callable
 import discovery
 import qr_svg
 import updater
+import usb_bridge
 import win_native
 from transfer import (
     DEFAULT_CHUNK_SIZE,
@@ -38,6 +39,8 @@ from transfer import (
     EventHub,
     ShareRegistry,
     ShelfQueue,
+    TransferHistory,
+    TrustedDeviceStore,
     is_dir_writable,
     load_config,
     pack_paths_to_zip,
@@ -117,6 +120,11 @@ class AppState:
     open_app_mode: str = "explorer"
     open_app_path: str = ""
     skipped_version: str = ""
+    require_pairing: bool = True
+    usb_tunnel_enabled: bool = True
+    usb_serials: list[str] | None = None
+    devices: TrustedDeviceStore | None = None
+    history: TransferHistory | None = None
     lang: str = "en"
     last_clipboard_seq: int = 0
     last_auto_open_ts: float = 0.0
@@ -135,6 +143,9 @@ class AppState:
             "open_app_mode": self.open_app_mode,
             "open_app_path": self.open_app_path,
             "skipped_version": self.skipped_version,
+            "require_pairing": self.require_pairing,
+            "trusted_devices": self.devices.export_for_config() if self.devices else [],
+            "usb_tunnel_enabled": self.usb_tunnel_enabled,
             "drag_enabled": self.drag_enabled,
             "lang": self.lang,
         })
@@ -338,6 +349,22 @@ def _batch_label(paths: list[Path]) -> str:
     return time.strftime("Batch_%H%M") if len(paths) >= 2 else ""
 
 
+def _record_sent_history(state: AppState, paths: list[Path]) -> None:
+    if not state.history:
+        return
+    changed = False
+    for p in paths:
+        try:
+            rp = Path(p).resolve()
+            if rp.is_file():
+                state.history.record("pc_to_phone", rp.name, rp.stat().st_size, 0.0, path=str(rp), scope="share")
+                changed = True
+        except OSError:
+            pass
+    if changed:
+        state.events.publish("history", {"items": state.history.list_items()})
+
+
 def execute_drop_action(state: AppState, action: str, paths: list[Path]) -> str:
     """Execute a Drop Ring / Shelf action (send, zip, shelf, qr) and return status text."""
     if action == "qr":
@@ -363,6 +390,7 @@ def execute_drop_action(state: AppState, action: str, paths: list[Path]) -> str:
                 to_share.append(pack_paths_to_zip([d], zip_dir, name_hint=d.name))
         added = state.shares.add_paths(to_share, batch=_batch_label(to_share))
         if added:
+            _record_sent_history(state, to_share)
             state.events.publish("inbox", {"items": state.shares.list_items()})
             return f"Sent to Phone ({len(added)})"
     return ""
@@ -413,6 +441,17 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             return False
         token = self.headers.get("X-Local-Token", "")
         return secrets.compare_digest(token, self.state.local_token)
+
+    def _require_remote_auth(self, query: dict | None = None) -> bool:
+        if self._is_local_client() or not self.state.require_pairing:
+            return True
+        tok = self.headers.get("X-Device-Token", "").strip()
+        if not tok and query:
+            tok = query.get("dt", [""])[0].strip()
+        if self.state.devices and self.state.devices.is_valid_token(tok, self.client_address[0]):
+            return True
+        self._json_response({"error": "pairing_required", "pairing_required": True}, status=401, close=True)
+        return False
 
     def _scope_root(self, scope: str) -> Path:
         return self.state.share_dir if scope == "share" else self.state.receive_dir
@@ -482,31 +521,46 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif parsed.path == "/api/info":
             self._handle_info()
+        elif parsed.path == "/api/pair/status":
+            self._handle_pair_status(query.get("id", [""])[0])
+        elif parsed.path == "/api/devices":
+            self._handle_devices_get()
+        elif parsed.path == "/api/history":
+            if self._require_remote_auth(query):
+                self._json_response({"items": self.state.history.list_items() if self.state.history else []})
         elif parsed.path == "/api/list":
-            scope = query.get("scope", ["receive"])[0]
-            self._handle_list(query.get("path", [""])[0], scope=scope)
+            if self._require_remote_auth(query):
+                scope = query.get("scope", ["receive"])[0]
+                self._handle_list(query.get("path", [""])[0], scope=scope)
         elif parsed.path == "/api/inbox":
-            self._json_response({"items": self.state.shares.list_items()})
+            if self._require_remote_auth(query):
+                self._json_response({"items": self.state.shares.list_items()})
         elif parsed.path == "/api/clipboard":
-            self._json_response({"items": self.state.clipboard.list_items()})
+            if self._require_remote_auth(query):
+                self._json_response({"items": self.state.clipboard.list_items()})
         elif parsed.path == "/api/shelf":
-            self._json_response({"items": self.state.shelf.list_items()})
+            if self._require_remote_auth(query):
+                self._json_response({"items": self.state.shelf.list_items()})
         elif parsed.path == "/api/updates":
             self._handle_updates_get()
         elif parsed.path.startswith("/api/updates/apk/"):
-            tag = urllib.parse.unquote(parsed.path[len("/api/updates/apk/") :])
-            self._handle_updates_apk_download(tag)
+            if self._require_remote_auth(query):
+                tag = urllib.parse.unquote(parsed.path[len("/api/updates/apk/") :])
+                self._handle_updates_apk_download(tag)
         elif parsed.path == "/api/download":
-            scope = query.get("scope", ["receive"])[0]
-            inline = query.get("inline", ["0"])[0] == "1"
-            target = safe_resolve(self._scope_root(scope), query.get("path", [""])[0])
-            self._stream_file(target, head_only=False, inline=inline)
+            if self._require_remote_auth(query):
+                scope = query.get("scope", ["receive"])[0]
+                inline = query.get("inline", ["0"])[0] == "1"
+                target = safe_resolve(self._scope_root(scope), query.get("path", [""])[0])
+                self._stream_file(target, head_only=False, inline=inline)
         elif parsed.path.startswith("/api/shared/"):
-            inline = query.get("inline", ["0"])[0] == "1"
-            token = urllib.parse.unquote(parsed.path[len("/api/shared/") :])
-            self._stream_file(self.state.shares.get_path(token), head_only=False, inline=inline)
+            if self._require_remote_auth(query):
+                inline = query.get("inline", ["0"])[0] == "1"
+                token = urllib.parse.unquote(parsed.path[len("/api/shared/") :])
+                self._stream_file(self.state.shares.get_path(token), head_only=False, inline=inline)
         elif parsed.path == "/api/events":
-            self._handle_sse()
+            if self._require_remote_auth(query):
+                self._handle_sse()
         else:
             self._serve_ui()
 
@@ -514,12 +568,21 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(parsed.query)
 
-        if parsed.path == "/api/upload/init":
-            self._handle_upload_init()
+        if parsed.path == "/api/pair/request":
+            self._handle_pair_request()
+        elif parsed.path == "/api/pair/verify":
+            self._handle_pair_verify()
+        elif parsed.path == "/api/pair/approve":
+            self._handle_pair_approve()
+        elif parsed.path == "/api/upload/init":
+            if self._require_remote_auth(query):
+                self._handle_upload_init()
         elif parsed.path == "/api/upload/complete":
-            self._handle_upload_complete()
+            if self._require_remote_auth(query):
+                self._handle_upload_complete()
         elif parsed.path == "/api/upload":
-            self._handle_legacy_upload(query.get("path", [""])[0])
+            if self._require_remote_auth(query):
+                self._handle_legacy_upload(query.get("path", [""])[0])
         elif parsed.path == "/api/pick-local":
             self._handle_pick_local()
         elif parsed.path == "/api/share-local":
@@ -533,9 +596,11 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/open-file":
             self._handle_open_file()
         elif parsed.path == "/api/clipboard":
-            self._handle_clipboard_post()
+            if self._require_remote_auth(query):
+                self._handle_clipboard_post()
         elif parsed.path == "/api/clipboard/image":
-            self._handle_clipboard_image_post()
+            if self._require_remote_auth(query):
+                self._handle_clipboard_image_post()
         elif parsed.path == "/api/clipboard/push-local":
             self._handle_clipboard_push_local()
         elif parsed.path == "/api/shelf":
@@ -544,6 +609,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._handle_shelf_dispatch(zip_all=False)
         elif parsed.path == "/api/shelf/zip-send":
             self._handle_shelf_dispatch(zip_all=True)
+        elif parsed.path == "/api/history/resend":
+            self._handle_history_resend()
         elif parsed.path == "/api/settings":
             self._handle_settings()
         elif parsed.path == "/api/updates/check":
@@ -559,8 +626,10 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         parsed = urllib.parse.urlparse(self.path)
+        query = urllib.parse.parse_qs(parsed.query)
         if parsed.path == "/api/upload/chunk":
-            self._handle_upload_chunk(urllib.parse.parse_qs(parsed.query))
+            if self._require_remote_auth(query):
+                self._handle_upload_chunk(query)
         else:
             self._json_error(404, "Not found", close=True)
 
@@ -603,6 +672,37 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             items = self.state.shelf.list_items()
             self.state.events.publish("shelf", {"items": items})
             self._json_response({"items": items})
+        elif parsed.path == "/api/devices":
+            if not self._is_authorized_local():
+                self._json_error(403, "Forbidden", close=True)
+                return
+            did = query.get("id", [""])[0]
+            if self.state.devices:
+                if did:
+                    self.state.devices.forget(did)
+                else:
+                    self.state.devices.forget_all()
+                self.state.persist_config()
+            payload = {
+                "require_pairing": self.state.require_pairing,
+                "devices": self.state.devices.list_devices() if self.state.devices else [],
+                "pending": self.state.devices.list_pending() if self.state.devices else [],
+            }
+            self.state.events.publish("devices_changed", payload)
+            self._json_response(payload)
+        elif parsed.path == "/api/history":
+            if not self._is_authorized_local():
+                self._json_error(403, "Forbidden", close=True)
+                return
+            hid = query.get("id", [""])[0]
+            if self.state.history:
+                if hid:
+                    self.state.history.remove(hid)
+                else:
+                    self.state.history.clear()
+            items = self.state.history.list_items() if self.state.history else []
+            self.state.events.publish("history", {"items": items})
+            self._json_response({"items": items})
         else:
             self._json_error(404, "Not found")
 
@@ -640,6 +740,9 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             "auto_open_received": self.state.auto_open_received,
             "open_app_mode": self.state.open_app_mode,
             "open_app_path": self.state.open_app_path,
+            "require_pairing": self.state.require_pairing,
+            "usb_tunnel_enabled": self.state.usb_tunnel_enabled,
+            "usb_serials": list(self.state.usb_serials or []),
             "detected_apps": win_native.detect_windows_apps(),
             "drag_enabled": self.state.drag_enabled,
             "lang": self.state.lang,
@@ -860,6 +963,10 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
                 self.state.open_app_mode = mode
         if "open_app_path" in body:
             self.state.open_app_path = str(body["open_app_path"]).strip()
+        if "require_pairing" in body:
+            self.state.require_pairing = bool(body["require_pairing"])
+        if "usb_tunnel_enabled" in body:
+            self.state.usb_tunnel_enabled = bool(body["usb_tunnel_enabled"])
         if "drag_enabled" in body:
             self.state.drag_enabled = bool(body["drag_enabled"])
         if "lang" in body:
@@ -873,6 +980,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             "auto_open_received": self.state.auto_open_received,
             "open_app_mode": self.state.open_app_mode,
             "open_app_path": self.state.open_app_path,
+            "require_pairing": self.state.require_pairing,
+            "usb_tunnel_enabled": self.state.usb_tunnel_enabled,
             "drag_enabled": self.state.drag_enabled,
             "lang": self.state.lang,
         }
@@ -1021,6 +1130,97 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         }
         self.state.events.publish("app_update", payload)
         self._json_response({"ok": True, **payload})
+
+    def _publish_devices(self) -> dict:
+        payload = {
+            "require_pairing": self.state.require_pairing,
+            "devices": self.state.devices.list_devices() if self.state.devices else [],
+            "pending": self.state.devices.list_pending() if self.state.devices else [],
+        }
+        self.state.events.publish("devices_changed", payload)
+        return payload
+
+    def _handle_devices_get(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        self._json_response({
+            "require_pairing": self.state.require_pairing,
+            "devices": self.state.devices.list_devices() if self.state.devices else [],
+            "pending": self.state.devices.list_pending() if self.state.devices else [],
+        })
+
+    def _handle_pair_request(self):
+        body = self._read_json_body() or {}
+        name = str(body.get("device_name", "Phone")).strip() or "Phone"
+        if not self.state.devices:
+            self._json_error(500, "Device store unavailable")
+            return
+        pend = self.state.devices.create_pending(name, self.client_address[0])
+        self._publish_devices()
+        if callable(self.state.on_notify):
+            self.state.on_notify("Pairing Request", f"{pend['name']} ({pend['ip']}) — PIN: {pend['pin']}")
+        self._json_response({"pending": True, "request_id": pend["request_id"], "name": pend["name"]})
+
+    def _handle_pair_verify(self):
+        body = self._read_json_body() or {}
+        req_id = str(body.get("request_id", "")).strip()
+        pin = str(body.get("pin", "")).strip()
+        if not req_id or not pin or not self.state.devices:
+            self._json_error(400, "Missing request_id or pin")
+            return
+        dev = self.state.devices.verify_pin(req_id, pin)
+        if not dev:
+            self._json_error(403, "Invalid or expired PIN")
+            return
+        self.state.persist_config()
+        self._publish_devices()
+        self._json_response({"paired": True, "device_id": dev["id"], "name": dev["name"], "token": dev["token"]})
+
+    def _handle_pair_approve(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        body = self._read_json_body() or {}
+        req_id = str(body.get("request_id", "")).strip()
+        if not req_id or not self.state.devices:
+            self._json_error(400, "Missing request_id")
+            return
+        dev = self.state.devices.approve_pending(req_id)
+        if not dev:
+            self._json_error(404, "Pending request not found")
+            return
+        self.state.persist_config()
+        payload = self._publish_devices()
+        self._json_response({"approved": True, "device_id": dev["id"], **payload})
+
+    def _handle_pair_status(self, req_id: str):
+        if not req_id or not self.state.devices:
+            self._json_error(400, "Missing request_id")
+            return
+        self._json_response(self.state.devices.poll_status(req_id))
+
+    def _handle_history_resend(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        body = self._read_json_body() or {}
+        hid = str(body.get("id", "")).strip()
+        item = self.state.history.get(hid) if (hid and self.state.history) else None
+        if not item:
+            self._json_error(404, "History item not found")
+            return
+        p = Path(item["path"])
+        if not p.is_absolute():
+            p = self._scope_root(item.get("scope", "receive")) / item["path"]
+        if not p.is_file():
+            self._json_error(404, "Original file no longer exists")
+            return
+        added = self.state.shares.add_paths([p])
+        items = self.state.shares.list_items()
+        if added:
+            self.state.events.publish("inbox", {"items": items})
+        self._json_response({"added": added, "items": items})
 
     def _stream_file(self, target: Path | None, head_only: bool = False, inline: bool = False):
         if target is None or not target.is_file():
@@ -1183,10 +1383,14 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_error(400, str(e))
             return
         self.state.events.publish("files_changed", {"saved": res["saved"]})
+        rel_dir = res.get("rel_path") or ""
+        rel_file = f"{rel_dir}/{res['saved']}" if rel_dir else res["saved"]
+        if self.state.history:
+            self.state.history.record("phone_to_pc", res["saved"], res.get("size", 0), 0.0, path=rel_file, scope="receive")
+            self.state.events.publish("history", {"items": self.state.history.list_items()})
         if not self._is_local_client():
             if callable(self.state.on_notify):
                 self.state.on_notify("File received from Phone", res["saved"])
-            rel_dir = res.get("rel_path") or ""
             saved_path = (self.state.receive_dir / rel_dir / res["saved"]) if rel_dir else (self.state.receive_dir / res["saved"])
             if self.state.auto_open_received:
                 threading.Thread(target=self.state.trigger_auto_open, args=(saved_path,), daemon=True).start()
@@ -1223,6 +1427,13 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_error(500, f"Gagal menyimpan file: {e}", close=True)
             return
         self.state.events.publish("files_changed", {"saved": dest.name})
+        if self.state.history:
+            try:
+                sz = dest.stat().st_size
+            except OSError:
+                sz = 0
+            self.state.history.record("phone_to_pc", dest.name, sz, 0.0, path=dest.name, scope="receive")
+            self.state.events.publish("history", {"items": self.state.history.list_items()})
         if not self._is_local_client():
             if callable(self.state.on_notify):
                 self.state.on_notify("File received from Phone", dest.name)
@@ -1244,6 +1455,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         added = self.state.shares.add_paths(paths, batch=_batch_label(paths))
         items = self.state.shares.list_items()
         if added:
+            _record_sent_history(self.state, paths)
             self.state.events.publish("inbox", {"items": items})
         self._json_response({"added": added, "items": items})
 
@@ -1259,6 +1471,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         added = self.state.shares.add_paths(paths, batch=_batch_label(paths))
         items = self.state.shares.list_items()
         if added:
+            _record_sent_history(self.state, paths)
             self.state.events.publish("inbox", {"items": items})
         self._json_response({"added": added, "items": items})
 
@@ -1337,6 +1550,11 @@ def create_server(
         open_app_mode=str(cfg.get("open_app_mode", "explorer")),
         open_app_path=str(cfg.get("open_app_path", "")),
         skipped_version=str(cfg.get("skipped_version", "")),
+        require_pairing=bool(cfg.get("require_pairing", True)),
+        usb_tunnel_enabled=bool(cfg.get("usb_tunnel_enabled", True)),
+        usb_serials=[],
+        devices=TrustedDeviceStore(cfg.get("trusted_devices")),
+        history=TransferHistory(max_items=20),
         drag_enabled=bool(cfg.get("drag_enabled", True)),
         lang=str(cfg.get("lang", "en")),
         updater=updater.VersionManager(VERSION),
@@ -1596,6 +1814,18 @@ def start_server():
     clip_mon = LaptopClipboardMonitor(state)
     clip_mon.start()
 
+    def _on_usb_change(serials: list[str]) -> None:
+        state.usb_serials = serials
+        state.events.publish("config_changed", {"usb_serials": serials})
+
+    usb_mon = usb_bridge.UsbTunnelMonitor(
+        port=state.port,
+        is_enabled=lambda: state.usb_tunnel_enabled,
+        app_dir=APP_DIR,
+        on_change=_on_usb_change,
+    )
+    usb_mon.start()
+
     if state.updater is not None:
         state.updater.cache_current_exe()
 
@@ -1625,6 +1855,7 @@ def start_server():
         server.shutdown()
         server.server_close()
     finally:
+        usb_mon.stop()
         clip_mon.stop()
         disc.stop()
         DEFAULT_STATE_FILE.unlink(missing_ok=True)

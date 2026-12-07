@@ -21,7 +21,7 @@ if errorlevel 1 (
 )
 
 pushd "%BASE%"
-%PYCMD% -m PyInstaller --onefile --noconsole --clean --name WirelessUP --add-data "ui.html;." --hidden-import drop_ring --hidden-import drop_ring_gfx --hidden-import tray_win --hidden-import updater WirelessUP.py
+%PYCMD% -m PyInstaller --onefile --noconsole --clean --name WirelessUP --add-data "ui.html;." --hidden-import drop_ring --hidden-import drop_ring_gfx --hidden-import tray_win --hidden-import updater --hidden-import usb_bridge WirelessUP.py
 popd
 echo.
 echo Hasil standalone portable: "%BASE%dist\WirelessUP.exe"

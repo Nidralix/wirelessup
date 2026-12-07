@@ -79,6 +79,9 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
     if open_mode not in ("explorer", "default_app", "custom"):
         open_mode = "explorer"
 
+    raw_devs = raw.get("trusted_devices")
+    trusted_devices = [d for d in raw_devs if isinstance(d, dict) and d.get("id") and d.get("token")] if isinstance(raw_devs, list) else []
+
     return {
         "receive_dir": valid_dir("receive_dir"),
         "share_dir": valid_dir("share_dir"),
@@ -89,6 +92,9 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
         "open_app_mode": open_mode,
         "open_app_path": str(raw.get("open_app_path", "")).strip(),
         "skipped_version": str(raw.get("skipped_version", "")).strip(),
+        "require_pairing": bool(raw.get("require_pairing", True)),
+        "trusted_devices": trusted_devices,
+        "usb_tunnel_enabled": bool(raw.get("usb_tunnel_enabled", True)),
         "drag_enabled": bool(raw.get("drag_enabled", True)),
         "lang": lang,
     }
@@ -101,6 +107,8 @@ def save_config(config_path: Path, data: dict) -> None:
     open_mode = str(data.get("open_app_mode", "explorer")).lower()
     if open_mode not in ("explorer", "default_app", "custom"):
         open_mode = "explorer"
+    raw_devs = data.get("trusted_devices")
+    trusted_devices = [d for d in raw_devs if isinstance(d, dict) and d.get("id") and d.get("token")] if isinstance(raw_devs, list) else []
     payload = {
         "receive_dir": str(data.get("receive_dir", "")),
         "share_dir": str(data.get("share_dir", "")),
@@ -111,6 +119,9 @@ def save_config(config_path: Path, data: dict) -> None:
         "open_app_mode": open_mode,
         "open_app_path": str(data.get("open_app_path", "")).strip(),
         "skipped_version": str(data.get("skipped_version", "")).strip(),
+        "require_pairing": bool(data.get("require_pairing", True)),
+        "trusted_devices": trusted_devices,
+        "usb_tunnel_enabled": bool(data.get("usb_tunnel_enabled", True)),
         "drag_enabled": bool(data.get("drag_enabled", True)),
         "lang": lang,
     }
@@ -512,3 +523,198 @@ def pack_paths_to_zip(paths: list[Path], dest_dir: Path, name_hint: str = "Wirel
                         comp = zipfile.ZIP_STORED if fp.suffix.lower() in stored_exts else zipfile.ZIP_DEFLATED
                         zf.write(fp, arcname=rel, compress_type=comp)
     return out_zip
+
+
+class TrustedDeviceStore:
+    """Trusted LAN device registry with 4-digit PIN + 1-click PC approval and Forget / Forget All."""
+
+    def __init__(self, initial_devices: list[dict] | None = None) -> None:
+        self._lock = threading.Lock()
+        self._devices: dict[str, dict] = {}
+        self._pending: dict[str, dict] = {}
+        self._approved_pickup: dict[str, dict] = {}
+        for d in initial_devices or []:
+            if isinstance(d, dict) and d.get("id") and d.get("token"):
+                self._devices[str(d["id"])] = {
+                    "id": str(d["id"]),
+                    "name": str(d.get("name") or "Phone")[:60],
+                    "token": str(d["token"]),
+                    "ip": str(d.get("ip") or ""),
+                    "first_seen": int(d.get("first_seen") or time.time()),
+                    "last_seen": int(d.get("last_seen") or time.time()),
+                }
+
+    def _prune_expired(self, now: float) -> None:
+        for k in [k for k, v in self._pending.items() if now > v["expires"]]:
+            self._pending.pop(k, None)
+        for k in [k for k, v in self._approved_pickup.items() if now > v["expires"]]:
+            self._approved_pickup.pop(k, None)
+
+    def create_pending(self, device_name: str, ip: str) -> dict:
+        now = time.time()
+        clean_name = (device_name or "Phone").strip()[:60] or "Phone"
+        req_id = secrets.token_urlsafe(8)
+        pin = f"{secrets.randbelow(10000):04d}"
+        entry = {
+            "request_id": req_id,
+            "name": clean_name,
+            "ip": ip,
+            "pin": pin,
+            "created_ts": int(now),
+            "expires": now + 180.0,
+        }
+        with self._lock:
+            self._prune_expired(now)
+            self._pending[req_id] = entry
+        return dict(entry)
+
+    def _promote(self, pending: dict) -> dict:
+        now_i = int(time.time())
+        dev = {
+            "id": secrets.token_urlsafe(6),
+            "name": pending["name"],
+            "token": secrets.token_hex(20),
+            "ip": pending["ip"],
+            "first_seen": now_i,
+            "last_seen": now_i,
+        }
+        self._devices[dev["id"]] = dev
+        return dict(dev)
+
+    def verify_pin(self, request_id: str, pin: str) -> dict | None:
+        now = time.time()
+        clean_pin = str(pin or "").strip()
+        with self._lock:
+            self._prune_expired(now)
+            pend = self._pending.get(request_id)
+            if not pend or not secrets.compare_digest(pend["pin"], clean_pin):
+                return None
+            self._pending.pop(request_id, None)
+            return self._promote(pend)
+
+    def approve_pending(self, request_id: str) -> dict | None:
+        now = time.time()
+        with self._lock:
+            self._prune_expired(now)
+            pend = self._pending.pop(request_id, None)
+            if not pend:
+                return None
+            dev = self._promote(pend)
+            self._approved_pickup[request_id] = {"dev": dev, "expires": now + 120.0}
+            return dev
+
+    def poll_status(self, request_id: str) -> dict:
+        now = time.time()
+        with self._lock:
+            self._prune_expired(now)
+            picked = self._approved_pickup.pop(request_id, None)
+            if picked:
+                dev = picked["dev"]
+                return {"paired": True, "device_id": dev["id"], "name": dev["name"], "token": dev["token"]}
+            return {"paired": False, "pending": request_id in self._pending}
+
+    def is_valid_token(self, token: str, ip: str = "") -> bool:
+        if not token:
+            return False
+        with self._lock:
+            for dev in self._devices.values():
+                if secrets.compare_digest(dev["token"], token):
+                    dev["last_seen"] = int(time.time())
+                    if ip:
+                        dev["ip"] = ip
+                    return True
+        return False
+
+    def list_devices(self) -> list[dict]:
+        with self._lock:
+            out = [
+                {
+                    "id": d["id"],
+                    "name": d["name"],
+                    "ip": d["ip"],
+                    "first_seen": d["first_seen"],
+                    "last_seen": d["last_seen"],
+                }
+                for d in self._devices.values()
+            ]
+        out.sort(key=lambda x: x["last_seen"], reverse=True)
+        return out
+
+    def list_pending(self) -> list[dict]:
+        now = time.time()
+        with self._lock:
+            self._prune_expired(now)
+            return [
+                {"request_id": p["request_id"], "name": p["name"], "ip": p["ip"], "pin": p["pin"], "created_ts": p["created_ts"]}
+                for p in self._pending.values()
+            ]
+
+    def forget(self, device_id: str) -> bool:
+        with self._lock:
+            return self._devices.pop(device_id, None) is not None
+
+    def forget_all(self) -> int:
+        with self._lock:
+            n = len(self._devices)
+            self._devices.clear()
+            self._pending.clear()
+            self._approved_pickup.clear()
+            return n
+
+    def export_for_config(self) -> list[dict]:
+        with self._lock:
+            return [dict(d) for d in self._devices.values()]
+
+
+class TransferHistory:
+    """Thread-safe ring buffer of the last 20 transfers (Open / Re-send / Delete)."""
+
+    def __init__(self, max_items: int = 20) -> None:
+        self._lock = threading.Lock()
+        self._max_items = max_items
+        self._items: list[dict] = []
+
+    def record(
+        self,
+        direction: str,
+        name: str,
+        size: int,
+        mbps: float = 0.0,
+        path: str = "",
+        scope: str = "receive",
+    ) -> dict:
+        item = {
+            "id": secrets.token_urlsafe(6),
+            "direction": direction,
+            "name": name,
+            "size": int(size),
+            "mbps": round(float(mbps), 1),
+            "path": path,
+            "scope": scope,
+            "ts": int(time.time()),
+        }
+        with self._lock:
+            self._items.insert(0, item)
+            del self._items[self._max_items :]
+        return dict(item)
+
+    def list_items(self) -> list[dict]:
+        with self._lock:
+            return [dict(it) for it in self._items]
+
+    def get(self, item_id: str) -> dict | None:
+        with self._lock:
+            for it in self._items:
+                if it["id"] == item_id:
+                    return dict(it)
+        return None
+
+    def remove(self, item_id: str) -> bool:
+        with self._lock:
+            before = len(self._items)
+            self._items = [it for it in self._items if it["id"] != item_id]
+            return len(self._items) != before
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
