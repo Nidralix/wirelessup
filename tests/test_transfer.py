@@ -215,6 +215,17 @@ class TestTransferCore(unittest.TestCase):
         self.assertEqual(reloaded["open_app_mode"], "custom")
         self.assertEqual(reloaded["open_app_path"], r"C:\Program Files\WinRAR\WinRAR.exe")
 
+    def test_share_registry_attaches_batch_name_for_multi_file_push(self):
+        f1 = self.external / "p1.jpg"
+        f2 = self.external / "p2.jpg"
+        f1.write_bytes(b"111")
+        f2.write_bytes(b"222")
+        reg = transfer.ShareRegistry()
+        added = reg.add_paths([f1, f2], batch="Batch_0805")
+        self.assertEqual(len(added), 2)
+        self.assertEqual(added[0]["batch"], "Batch_0805")
+        self.assertEqual(added[1]["batch"], "Batch_0805")
+
 
 if __name__ == "__main__":
     unittest.main()

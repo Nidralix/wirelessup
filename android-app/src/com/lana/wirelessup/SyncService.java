@@ -279,8 +279,9 @@ public final class SyncService extends Service {
                     if (!seenInboxIds.add(id)) continue;
                     String name = it.getString("name");
                     String url = curUrl + it.getString("url");
+                    String batch = it.optString("batch", "");
                     if (autoDl) {
-                        dlExec.submit(() -> autoDownloadOne(url, name, treeUri));
+                        dlExec.submit(() -> autoDownloadOne(url, name, treeUri, batch));
                     } else {
                         notifyGeneric("File from PC", name, null, null, null);
                     }
@@ -336,11 +337,11 @@ public final class SyncService extends Service {
         } catch (Exception ignored) {}
     }
 
-    private void autoDownloadOne(String fullUrl, String filename, String treeUri) {
+    private void autoDownloadOne(String fullUrl, String filename, String treeUri, String batch) {
         int nid = ++notifSeq;
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         try {
-            Uri saved = FileDownloader.download(this, fullUrl, filename, treeUri, (done, total, mbps) -> {
+            Uri saved = FileDownloader.download(this, fullUrl, filename, treeUri, batch, (done, total, mbps) -> {
                 int pct = total > 0 ? (int) ((done * 100) / total) : 0;
                 Notification n = new Notification.Builder(this, CH_FILES)
                     .setSmallIcon(android.R.drawable.stat_sys_download)

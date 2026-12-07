@@ -329,21 +329,25 @@ class LaptopClipboardMonitor:
                 pass
 
 
+def _batch_label(paths: list[Path]) -> str:
+    return time.strftime("Batch_%H%M") if len(paths) >= 2 else ""
+
+
 def execute_drop_action(state: AppState, action: str, paths: list[Path]) -> str:
     """Execute a Drop Ring / Shelf action (send, zip, shelf, qr) and return status text."""
     if action == "qr":
         webbrowser.open(f"http://127.0.0.1:{state.port}")
-        return "Dashboard QR dibuka"
+        return "Dashboard opened"
     if action == "shelf":
         added = state.shelf.add_paths(paths)
         state.events.publish("shelf", {"items": state.shelf.list_items()})
-        return f"Masuk Rak ({len(added)} item)"
+        return f"Added to Shelf ({len(added)})"
     if action == "zip":
         zip_dir = Path(tempfile.gettempdir()) / "wirelessup_zips"
         out_zip = pack_paths_to_zip(paths, zip_dir)
         state.shares.add_paths([out_zip])
         state.events.publish("inbox", {"items": state.shares.list_items()})
-        return f"Dikemas & dikirim: {out_zip.name}"
+        return f"Zipped & sent: {out_zip.name}"
     if action == "send":
         files = [p for p in paths if p.is_file()]
         dirs = [p for p in paths if p.is_dir()]
@@ -352,10 +356,10 @@ def execute_drop_action(state: AppState, action: str, paths: list[Path]) -> str:
             zip_dir = Path(tempfile.gettempdir()) / "wirelessup_zips"
             for d in dirs:
                 to_share.append(pack_paths_to_zip([d], zip_dir, name_hint=d.name))
-        added = state.shares.add_paths(to_share)
+        added = state.shares.add_paths(to_share, batch=_batch_label(to_share))
         if added:
             state.events.publish("inbox", {"items": state.shares.list_items()})
-            return f"Terkirim ke HP ({len(added)} file)"
+            return f"Sent to Phone ({len(added)})"
     return ""
 
 
@@ -1121,7 +1125,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if paths:
             self.state.last_pick_dir = paths[0].resolve().parent
             self.state.persist_config()
-        added = self.state.shares.add_paths(paths)
+        added = self.state.shares.add_paths(paths, batch=_batch_label(paths))
         items = self.state.shares.list_items()
         if added:
             self.state.events.publish("inbox", {"items": items})
@@ -1136,7 +1140,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_error(400, "Expected {'paths': [...]}", close=True)
             return
         paths = [Path(str(p)) for p in body["paths"]]
-        added = self.state.shares.add_paths(paths)
+        added = self.state.shares.add_paths(paths, batch=_batch_label(paths))
         items = self.state.shares.list_items()
         if added:
             self.state.events.publish("inbox", {"items": items})

@@ -151,19 +151,21 @@ class ShareRegistry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._items: dict[str, Path] = {}
+        self._batches: dict[str, str] = {}
 
-    def add_paths(self, paths: list[Path]) -> list[dict]:
+    def add_paths(self, paths: list[Path], batch: str = "") -> list[dict]:
         added = []
+        clean_batch = "".join(c for c in str(batch) if c.isalnum() or c in ("_", "-"))[:32]
         with self._lock:
             for raw_path in paths:
                 p = Path(raw_path).resolve()
                 if not p.is_file():
                     continue
-                # Reuse existing token if exact same file is already shared
                 existing = next((t for t, ep in self._items.items() if ep == p), None)
                 token = existing or secrets.token_urlsafe(8)
                 self._items[token] = p
-                added.append(self._serialize(token, p))
+                self._batches[token] = clean_batch
+                added.append(self._serialize(token, p, clean_batch))
         return added
 
     def list_items(self) -> list[dict]:
@@ -171,7 +173,8 @@ class ShareRegistry:
             stale = [t for t, p in self._items.items() if not p.is_file()]
             for t in stale:
                 self._items.pop(t, None)
-            return [self._serialize(t, p) for t, p in self._items.items()]
+                self._batches.pop(t, None)
+            return [self._serialize(t, p, self._batches.get(t, "")) for t, p in self._items.items()]
 
     def get_path(self, token: str) -> Path | None:
         with self._lock:
@@ -180,19 +183,22 @@ class ShareRegistry:
 
     def remove(self, token: str) -> bool:
         with self._lock:
+            self._batches.pop(token, None)
             return self._items.pop(token, None) is not None
 
     def clear(self) -> None:
         with self._lock:
             self._items.clear()
+            self._batches.clear()
 
     @staticmethod
-    def _serialize(token: str, path: Path) -> dict:
+    def _serialize(token: str, path: Path, batch: str = "") -> dict:
         return {
             "id": token,
             "name": path.name,
             "size": path.stat().st_size,
             "url": f"/api/shared/{urllib.parse.quote(token)}",
+            "batch": batch,
         }
 
 
