@@ -59,7 +59,7 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
     raw: dict = {}
     if config_path.is_file():
         try:
-            parsed = json.loads(config_path.read_text(encoding="utf-8"))
+            parsed = json.loads(config_path.read_text(encoding="utf-8-sig"))
             if isinstance(parsed, dict):
                 raw = parsed
         except (OSError, json.JSONDecodeError):
