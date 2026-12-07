@@ -41,7 +41,7 @@ import javax.net.ssl.SSLException;
 
 public final class UpdateManager {
     public static final String REPO = "Nidralix/wirelessup";
-    public static final String RELEASE_TYPE = "major";
+    public static final String RELEASE_TYPE = "small";
     private static final String TAG = "WirelessUP-Updater";
     private static final String BACKUP_NAME = "wirelessup_settings_backup.json";
     private static final Pattern RELEASE_TYPE_PAT = Pattern.compile("release_type\\s*[:=]\\s*(major|small)\\b", Pattern.CASE_INSENSITIVE);
@@ -82,9 +82,9 @@ public final class UpdateManager {
     public static String currentVersion(Context ctx) {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "6.0.0";
+            return pi.versionName != null ? pi.versionName : "6.0.1";
         } catch (Exception e) {
-            return "6.0.0";
+            return "6.0.1";
         }
     }
 

@@ -446,36 +446,49 @@ class VersionManager:
         return out_path
 
     @staticmethod
+    def _clean_relaunch_env() -> dict[str, str]:
+        env: dict[str, str] = {}
+        for k, v in os.environ.items():
+            ku = k.upper()
+            if ku.startswith(("_PYI_", "_MEI")) or ku in ("TCL_LIBRARY", "TK_LIBRARY"):
+                continue
+            if ku == "PATH":
+                parts = [p for p in v.split(os.pathsep) if "_MEI" not in p.upper()]
+                env[k] = os.pathsep.join(parts)
+            else:
+                env[k] = v
+        return env
+
+    @staticmethod
     def spawn_windows_swap(new_exe: Path, current_exe: Path, pid: int, relaunch_args: list[str] | None = None) -> bool:
-        """Spawn a detached Windows batch helper that waits for PID exit, swaps EXE, and relaunches."""
+        """Spawn a hidden Windows batch helper that retries atomic copy until old EXE exits, then relaunches."""
         if sys.platform != "win32" or not new_exe.is_file():
             return False
         args_str = " ".join(f'"{a}"' for a in (relaunch_args or ["--tray", "--silent"]))
         script_path = Path(tempfile.gettempdir()) / f"wirelessup_swap_{pid}.cmd"
         src = str(new_exe.resolve())
         dst = str(current_exe.resolve())
+        # Zero pipes / zero tasklist / zero find.exe: prevents Windows console/stdin deadlock.
+        # Windows keeps DST locked until both Python child and PyInstaller bootloader exit,
+        # so retrying copy /Y every ~1s (ping -n 2) waits cleanly for unlock then relaunches.
         cmd_body = (
             "@echo off\r\n"
             "setlocal\r\n"
             f'set "SRC={src}"\r\n'
             f'set "DST={dst}"\r\n'
-            "for /L %%i in (1,1,40) do (\r\n"
-            f"  tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\n"
-            "  if errorlevel 1 goto swap\r\n"
-            "  ping -n 1 -w 250 127.0.0.1 >nul\r\n"
-            ")\r\n"
-            ":swap\r\n"
-            "for /L %%j in (1,1,15) do (\r\n"
+            "for /L %%j in (1,1,30) do (\r\n"
+            "  ping -n 2 127.0.0.1 >nul\r\n"
             '  copy /Y "%SRC%" "%DST%" >nul 2>&1\r\n'
             "  if not errorlevel 1 goto launch\r\n"
-            "  ping -n 1 -w 300 127.0.0.1 >nul\r\n"
             ")\r\n"
             ":launch\r\n"
             f'start "" "%DST%" {args_str}\r\n'
             'del "%~f0" >nul 2>&1\r\n'
+            "exit /b 0\r\n"
         )
-        script_path.write_text(cmd_body, encoding="utf-8")
-        creation_flags = 0x00000008 | 0x08000000  # DETACHED_PROCESS | CREATE_NO_WINDOW
+        script_path.write_bytes(cmd_body.encode("utf-8"))
+        # CREATE_NO_WINDOW (0x08000000) ONLY — never combine with DETACHED_PROCESS (0x00000008).
+        creation_flags = 0x08000000
         subprocess.Popen(
             ["cmd.exe", "/c", str(script_path)],
             stdin=subprocess.DEVNULL,
@@ -483,5 +496,6 @@ class VersionManager:
             stderr=subprocess.DEVNULL,
             close_fds=True,
             creationflags=creation_flags,
+            env=VersionManager._clean_relaunch_env(),
         )
         return True

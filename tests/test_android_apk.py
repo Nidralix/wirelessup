@@ -29,8 +29,8 @@ class TestAndroidApkBuild(unittest.TestCase):
             check=True,
         ).stdout
         self.assertIn("package: name='com.lana.wirelessup'", badging)
-        self.assertIn("versionCode='8'", badging)
-        self.assertIn("versionName='6.0.0'", badging)
+        self.assertIn("versionCode='9'", badging)
+        self.assertIn("versionName='6.0.1'", badging)
         self.assertIn("sdkVersion:'26'", badging)
         self.assertIn("targetSdkVersion:'34'", badging)
         self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", badging)

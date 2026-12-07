@@ -150,6 +150,59 @@ class TestUpdater(unittest.TestCase):
             self.assertTrue(st_err["last_check_silent"])
             self.assertNotIn("11001", st_err["last_error"])
 
+    def test_spawn_windows_swap_avoids_detached_pipe_deadlock_and_sanitizes_env(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "new.exe"
+            dst = Path(td) / "WirelessUP.exe"
+            src.write_bytes(b"MZNEW")
+            dst.write_bytes(b"MZOLD")
+
+            captured = {}
+
+            def fake_popen(cmd, **kwargs):
+                captured["cmd"] = cmd
+                captured["kwargs"] = kwargs
+                captured["script"] = Path(cmd[2]).read_text(encoding="utf-8")
+                Path(cmd[2]).unlink(missing_ok=True)
+                return mock.Mock()
+
+            fake_env = {
+                "PATH": r"C:\Windows\System32;C:\Temp\_MEI12345",
+                "_PYI_ARCHIVE_FILE": r"D:\old\WirelessUP.exe",
+                "_MEIPASS2": r"C:\Temp\_MEI12345",
+                "TCL_LIBRARY": r"C:\Temp\_MEI12345\tcl",
+                "TK_LIBRARY": r"C:\Temp\_MEI12345\tk",
+                "SYSTEMROOT": r"C:\Windows",
+            }
+            with mock.patch.object(updater.sys, "platform", "win32"), \
+                 mock.patch.object(updater.os, "environ", fake_env), \
+                 mock.patch.object(updater.subprocess, "Popen", side_effect=fake_popen):
+                ok = updater.VersionManager.spawn_windows_swap(src, dst, 24700, ["--tray", "--silent"])
+
+            self.assertTrue(ok)
+            script = captured["script"]
+            # Must NEVER use tasklist | find pipe (deadlocks with CREATE_NO_WINDOW/DETACHED)
+            self.assertNotIn("tasklist", script.lower())
+            self.assertNotIn("find ", script.lower())
+            self.assertNotIn("|", script)
+            self.assertIn("ping -n 2 127.0.0.1", script)
+            self.assertIn('copy /Y "%SRC%" "%DST%"', script)
+            self.assertIn('start "" "%DST%"', script)
+
+            # Must use CREATE_NO_WINDOW (0x08000000) ONLY, NEVER DETACHED_PROCESS (0x00000008)
+            flags = captured["kwargs"]["creationflags"]
+            self.assertEqual(flags, 0x08000000)
+            self.assertEqual(flags & 0x00000008, 0)
+
+            # Must strip PyInstaller _MEI / _PYI env vars so relaunched EXE does not crash
+            env = captured["kwargs"]["env"]
+            self.assertNotIn("_PYI_ARCHIVE_FILE", env)
+            self.assertNotIn("_MEIPASS2", env)
+            self.assertNotIn("TCL_LIBRARY", env)
+            self.assertNotIn("TK_LIBRARY", env)
+            self.assertNotIn("_MEI12345", env.get("PATH", ""))
+            self.assertEqual(env.get("SYSTEMROOT"), r"C:\Windows")
+
 
 if __name__ == "__main__":
     unittest.main()

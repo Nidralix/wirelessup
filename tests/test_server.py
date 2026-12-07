@@ -569,10 +569,10 @@ class TestWirelessUPServer(unittest.TestCase):
             # Fresh install config -> auto_tour == "onboarding"
             conn.request("GET", "/api/info")
             info1 = json.loads(conn.getresponse().read())
-            self.assertEqual(info1["version"], "6.0.0")
+            self.assertEqual(info1["version"], "6.0.1")
             self.assertEqual(info1["auto_tour"], "onboarding")
             self.assertEqual(info1["last_tour_major_version"], 0)
-            self.assertEqual(info1["release_type"], "major")
+            self.assertEqual(info1["release_type"], "small")
 
             # Complete / skip tour -> persisted, anti-loop returns "none"
             conn.request(

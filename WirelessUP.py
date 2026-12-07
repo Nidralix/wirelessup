@@ -72,8 +72,8 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "6.0.0"
-RELEASE_TYPE = "major"
+VERSION = "6.0.1"
+RELEASE_TYPE = "small"
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
