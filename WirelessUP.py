@@ -72,7 +72,8 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "5.0.0"
+VERSION = "5.1.0"
+RELEASE_TYPE = "small"
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -121,6 +122,9 @@ class AppState:
     open_app_mode: str = "explorer"
     open_app_path: str = ""
     skipped_version: str = ""
+    last_seen_version: str = ""
+    last_tour_major_version: int = 0
+    last_tour_tag: str = ""
     require_pairing: bool = True
     usb_tunnel_enabled: bool = True
     auto_open_url: bool = False
@@ -147,6 +151,9 @@ class AppState:
             "open_app_mode": self.open_app_mode,
             "open_app_path": self.open_app_path,
             "skipped_version": self.skipped_version,
+            "last_seen_version": self.last_seen_version,
+            "last_tour_major_version": self.last_tour_major_version,
+            "last_tour_tag": self.last_tour_tag,
             "require_pairing": self.require_pairing,
             "trusted_devices": self.devices.export_for_config() if self.devices else [],
             "usb_tunnel_enabled": self.usb_tunnel_enabled,
@@ -636,6 +643,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._handle_updates_apply()
         elif parsed.path == "/api/updates/push-android":
             self._handle_updates_push_android()
+        elif parsed.path == "/api/tour/complete":
+            self._handle_tour_complete()
         else:
             self._json_error(404, "Not found", close=True)
 
@@ -753,8 +762,19 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
                 qr_svgs[url] = qr_svg.to_svg(url, module_px=6)
             except ValueError:
                 qr_svgs[url] = ""
+        auto_tour = updater.determine_tour_trigger(
+            VERSION,
+            self.state.last_tour_major_version,
+            RELEASE_TYPE,
+            self.state.last_tour_tag,
+        )
         self._json_response({
             "version": VERSION,
+            "release_type": RELEASE_TYPE,
+            "last_seen_version": self.state.last_seen_version,
+            "last_tour_major_version": self.state.last_tour_major_version,
+            "last_tour_tag": self.state.last_tour_tag,
+            "auto_tour": auto_tour,
             "watermark": WATERMARK,
             "receive_dir": str(self.state.receive_dir),
             "share_dir": str(self.state.share_dir),
@@ -1163,6 +1183,31 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         }
         self.state.events.publish("app_update", payload)
         self._json_response({"ok": True, **payload})
+
+    def _handle_tour_complete(self):
+        if not self._is_authorized_local():
+            self._json_error(403, "Forbidden", close=True)
+            return
+        cl = int(self.headers.get("Content-Length", "0") or 0)
+        if cl > 0:
+            self.rfile.read(cl)
+        self.state.last_seen_version = VERSION
+        self.state.last_tour_major_version = updater.parse_version(VERSION)[0]
+        self.state.last_tour_tag = updater.normalize_tag(VERSION)
+        self.state.persist_config()
+        auto_tour = updater.determine_tour_trigger(
+            VERSION,
+            self.state.last_tour_major_version,
+            RELEASE_TYPE,
+            self.state.last_tour_tag,
+        )
+        self._json_response({
+            "ok": True,
+            "last_seen_version": self.state.last_seen_version,
+            "last_tour_major_version": self.state.last_tour_major_version,
+            "last_tour_tag": self.state.last_tour_tag,
+            "auto_tour": auto_tour,
+        })
 
     def _publish_devices(self) -> dict:
         payload = {
@@ -1615,6 +1660,9 @@ def create_server(
         open_app_mode=str(cfg.get("open_app_mode", "explorer")),
         open_app_path=str(cfg.get("open_app_path", "")),
         skipped_version=str(cfg.get("skipped_version", "")),
+        last_seen_version=str(cfg.get("last_seen_version", "")),
+        last_tour_major_version=int(cfg.get("last_tour_major_version", 0) or 0),
+        last_tour_tag=str(cfg.get("last_tour_tag", "")),
         require_pairing=bool(cfg.get("require_pairing", True)),
         usb_tunnel_enabled=bool(cfg.get("usb_tunnel_enabled", True)),
         auto_open_url=bool(cfg.get("auto_open_url", False)),

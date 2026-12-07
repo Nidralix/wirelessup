@@ -56,6 +56,28 @@ class TestUpdater(unittest.TestCase):
         self.assertFalse(updater.verify_binary_bytes(payload, "exe", "0" * 64))
         self.assertTrue(updater.verify_binary_bytes(b"PK\x03\x04dummy", "apk", ""))
 
+    def test_major_vs_small_update_classification_and_tour_trigger_rules(self):
+        # Explicit metadata overrides SemVer heuristic
+        self.assertEqual(updater.extract_release_type("Notes\nrelease_type: major\n"), "major")
+        self.assertEqual(updater.extract_release_type("release_type: small"), "small")
+        self.assertEqual(updater.extract_release_type("just bugfixes"), "")
+
+        self.assertEqual(updater.classify_update_type("5.0.0", "6.0.0", ""), "major")
+        self.assertEqual(updater.classify_update_type("5.0.0", "5.1.0", ""), "small")
+        self.assertEqual(updater.classify_update_type("5.0.0", "5.0.1", ""), "small")
+        self.assertEqual(updater.classify_update_type("5.0.0", "5.1.0", "release_type: major"), "major")
+
+        # Rule 1: First install (last_tour_major_version == 0) -> onboarding
+        self.assertEqual(updater.determine_tour_trigger("5.1.0", 0, "small", ""), "onboarding")
+        # Rule 2: Major version increase (4 -> 5) -> major_update
+        self.assertEqual(updater.determine_tour_trigger("5.0.0", 4, "auto", "v4.2.0"), "major_update")
+        # Rule 2b: Explicit release_type="major" for unseen tag -> major_update, then none once seen
+        self.assertEqual(updater.determine_tour_trigger("5.1.0", 5, "major", "v5.0.0"), "major_update")
+        self.assertEqual(updater.determine_tour_trigger("5.1.0", 5, "major", "v5.1.0"), "none")
+        # Rule 3: Small update (MINOR/PATCH bump with same major) -> strictly none
+        self.assertEqual(updater.determine_tour_trigger("5.1.0", 5, "small", "v5.0.0"), "none")
+        self.assertEqual(updater.determine_tour_trigger("5.0.2", 5, "auto", "v5.0.0"), "none")
+
 
 if __name__ == "__main__":
     unittest.main()

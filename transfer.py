@@ -82,6 +82,10 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
 
     raw_devs = raw.get("trusted_devices")
     trusted_devices = [d for d in raw_devs if isinstance(d, dict) and d.get("id") and d.get("token")] if isinstance(raw_devs, list) else []
+    try:
+        last_tour_major = max(0, int(raw.get("last_tour_major_version", 0) or 0))
+    except (TypeError, ValueError):
+        last_tour_major = 0
 
     return {
         "receive_dir": valid_dir("receive_dir"),
@@ -93,6 +97,9 @@ def load_config(config_path: Path, default_dir: Path) -> dict:
         "open_app_mode": open_mode,
         "open_app_path": str(raw.get("open_app_path", "")).strip(),
         "skipped_version": str(raw.get("skipped_version", "")).strip(),
+        "last_seen_version": str(raw.get("last_seen_version", "")).strip(),
+        "last_tour_major_version": last_tour_major,
+        "last_tour_tag": str(raw.get("last_tour_tag", "")).strip(),
         "require_pairing": bool(raw.get("require_pairing", True)),
         "trusted_devices": trusted_devices,
         "usb_tunnel_enabled": bool(raw.get("usb_tunnel_enabled", True)),
@@ -112,6 +119,10 @@ def save_config(config_path: Path, data: dict) -> None:
         open_mode = "explorer"
     raw_devs = data.get("trusted_devices")
     trusted_devices = [d for d in raw_devs if isinstance(d, dict) and d.get("id") and d.get("token")] if isinstance(raw_devs, list) else []
+    try:
+        last_tour_major = max(0, int(data.get("last_tour_major_version", 0) or 0))
+    except (TypeError, ValueError):
+        last_tour_major = 0
     payload = {
         "receive_dir": str(data.get("receive_dir", "")),
         "share_dir": str(data.get("share_dir", "")),
@@ -122,6 +133,9 @@ def save_config(config_path: Path, data: dict) -> None:
         "open_app_mode": open_mode,
         "open_app_path": str(data.get("open_app_path", "")).strip(),
         "skipped_version": str(data.get("skipped_version", "")).strip(),
+        "last_seen_version": str(data.get("last_seen_version", "")).strip(),
+        "last_tour_major_version": last_tour_major,
+        "last_tour_tag": str(data.get("last_tour_tag", "")).strip(),
         "require_pairing": bool(data.get("require_pairing", True)),
         "trusted_devices": trusted_devices,
         "usb_tunnel_enabled": bool(data.get("usb_tunnel_enabled", True)),

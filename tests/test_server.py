@@ -545,6 +545,41 @@ class TestWirelessUPServer(unittest.TestCase):
         finally:
             self.state.events.unsubscribe(sub)
 
+    def test_tour_trigger_and_anti_loop_complete_endpoint(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            # Fresh install config -> auto_tour == "onboarding"
+            conn.request("GET", "/api/info")
+            info1 = json.loads(conn.getresponse().read())
+            self.assertEqual(info1["auto_tour"], "onboarding")
+            self.assertEqual(info1["last_tour_major_version"], 0)
+            self.assertEqual(info1["release_type"], "small")
+
+            # Complete / skip tour -> persisted, anti-loop returns "none"
+            conn.request(
+                "POST",
+                "/api/tour/complete",
+                body=b"{}",
+                headers={"Content-Type": "application/json", "X-Local-Token": self.token},
+            )
+            r_done = conn.getresponse()
+            body_done = json.loads(r_done.read())
+            self.assertEqual(r_done.status, 200)
+            self.assertEqual(body_done["auto_tour"], "none")
+            self.assertEqual(body_done["last_tour_major_version"], 5)
+
+            # Subsequent /api/info never re-triggers tour
+            conn.request("GET", "/api/info")
+            info2 = json.loads(conn.getresponse().read())
+            self.assertEqual(info2["auto_tour"], "none")
+
+            # Persisted on disk so restart sees Small Update as "none"
+            saved_cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved_cfg["last_tour_major_version"], 5)
+            self.assertEqual(saved_cfg["last_seen_version"], WirelessUP.VERSION)
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

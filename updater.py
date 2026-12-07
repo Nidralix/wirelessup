@@ -17,9 +17,10 @@ import urllib.request
 from pathlib import Path
 
 REPO_SLUG = "Nidralix/wirelessup"
-USER_AGENT = "WirelessUP-Updater/5.0"
+USER_AGENT = "WirelessUP-Updater/5.1"
 _TAG_SAFE_RE = re.compile(r"[^A-Za-z0-9._-]")
 _VER_NUM_RE = re.compile(r"\d+")
+_RELEASE_TYPE_RE = re.compile(r"release_type\s*[:=]\s*(major|small)\b", re.IGNORECASE)
 
 
 def default_cache_dir() -> Path:
@@ -37,6 +38,45 @@ def normalize_tag(tag: str) -> str:
 def parse_version(tag: str) -> tuple[int, ...]:
     nums = [int(x) for x in _VER_NUM_RE.findall(str(tag or ""))]
     return tuple(nums) if nums else (0,)
+
+
+def extract_release_type(release_body: str) -> str:
+    if not release_body:
+        return ""
+    m = _RELEASE_TYPE_RE.search(release_body)
+    return m.group(1).lower() if m else ""
+
+
+def classify_update_type(current_version: str, target_version: str, release_body: str = "") -> str:
+    explicit = extract_release_type(release_body)
+    if explicit in ("major", "small"):
+        return explicit
+    cur_major = parse_version(current_version)[0]
+    tgt_major = parse_version(target_version)[0]
+    return "major" if tgt_major > cur_major else "small"
+
+
+def determine_tour_trigger(
+    current_version: str,
+    last_tour_major_version: int,
+    release_type: str = "auto",
+    last_tour_tag: str = "",
+) -> str:
+    """Decide whether to auto-launch walkthrough: 'onboarding' | 'major_update' | 'none'."""
+    try:
+        seen_major = int(last_tour_major_version or 0)
+    except (TypeError, ValueError):
+        seen_major = 0
+    if seen_major <= 0:
+        return "onboarding"
+    cur_major = parse_version(current_version)[0]
+    cur_tag = normalize_tag(current_version)
+    seen_tag = normalize_tag(last_tour_tag) if last_tour_tag else ""
+    if cur_major > seen_major:
+        return "major_update"
+    if str(release_type or "").lower() == "major" and cur_tag and cur_tag != seen_tag:
+        return "major_update"
+    return "none"
 
 
 def extract_expected_sha256(release_body: str, asset_name: str) -> str:
@@ -132,6 +172,7 @@ class VersionManager:
                 parsed.append({
                     "tag": tag,
                     "version": tag.lstrip("vV"),
+                    "release_type": classify_update_type(self.current_version, tag, body),
                     "published_at": str(item.get("published_at") or ""),
                     "notes": body[:800],
                     "exe": exe_asset,
@@ -223,6 +264,7 @@ class VersionManager:
             merged.append({
                 "tag": c["tag"],
                 "version": c["tag"].lstrip("vV"),
+                "release_type": classify_update_type(self.current_version, c["tag"], ""),
                 "published_at": "",
                 "notes": "Offline cached version",
                 "exe": {"name": f"WirelessUP-{c['tag']}.exe", "size": c["size"], "url": "", "sha256": ""},
