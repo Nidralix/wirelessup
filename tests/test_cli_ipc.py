@@ -62,6 +62,9 @@ class TestCliIpcHandoff(unittest.TestCase):
     def test_portable_files_have_no_hardcoded_machine_paths_or_forced_dir_override(self):
         app_dir = Path(__file__).resolve().parents[1]
         runtime_files = [
+            "launcher.py",
+            "patcher.py",
+            "splash_win.py",
             "WirelessUP.py",
             "transfer.py",
             "qr_svg.py",
@@ -77,6 +80,7 @@ class TestCliIpcHandoff(unittest.TestCase):
             "Start-WirelessUP-Tray.vbs",
             "Send-To-HP.bat",
             "Build-Portable-EXE.bat",
+            "Build-Release.ps1",
             "README.md",
         ]
         for rel in runtime_files:

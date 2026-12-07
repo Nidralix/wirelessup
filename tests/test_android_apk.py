@@ -29,13 +29,24 @@ class TestAndroidApkBuild(unittest.TestCase):
             check=True,
         ).stdout
         self.assertIn("package: name='com.lana.wirelessup'", badging)
-        self.assertIn("versionCode='9'", badging)
-        self.assertIn("versionName='6.0.1'", badging)
+        self.assertIn("versionCode='10'", badging)
+        self.assertIn("versionName='7.0.0'", badging)
         self.assertIn("sdkVersion:'26'", badging)
         self.assertIn("targetSdkVersion:'34'", badging)
         self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", badging)
         self.assertIn("android.permission.SYSTEM_ALERT_WINDOW", badging)
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", badging)
+
+        import zipfile
+        with zipfile.ZipFile(apk, "r") as zf:
+            names = zf.namelist()
+            self.assertIn("classes.dex", names)
+            self.assertIn("assets/ui/index.html", names)
+            ui_txt = zf.read("assets/ui/index.html").decode("utf-8")
+            self.assertIn("AndroidBridge", ui_txt)
+            self.assertIn("onUiReady", ui_txt)
+            self.assertIn("#0D0F13", ui_txt)
+            self.assertIn("#E5A93C", ui_txt)
 
 
 if __name__ == "__main__":

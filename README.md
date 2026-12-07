@@ -20,17 +20,19 @@ Double-click `WirelessUP.exe` to run silently in the Windows System Tray (right-
   - **Zero-Drag (block multiple files → send without dragging):** hold left-click in File Explorer or Desktop to box-select as many files/folders as you want → **double-tap `Ctrl`** → the radial Drop Ring opens right at your cursor with all selected items ready (click **Send**, **Zip+Send**, or **Shelf**).
   - **1-Hand Mouse Drag (no keyboard needed):** drag your blocked files and **shake the mouse** or **tap right-click mid-drag** (classic `Ctrl+Drag` still works too, without interfering with lasso selection).
   - **Clean Multi-File Batches:** sending 2+ files at once automatically groups them into `Download/WirelessUP/Batch_HHMM/` on your phone.
-- **Desktop Landscape Workbench & Android 4-Tab UX (v6.0.0):**
-  - **Desktop (`>= 1024px`):** 2-column asymmetric workspace with a sticky top command bar (live status + clickable `Pending PIN`, `OTP`, and `Update`/`Offline` chips), a `320px` sticky scrollable Control & Connection sidebar (**Trusted Devices** prioritized first, smart auto-collapsing/re-expanding QR, collapsible Folders & Updates), compact single-line hairline rows, and persistent `>` vertical accordions with count badges.
-  - **Android:** thumb-friendly state-preserving 4-tab bottom navigation (`Transfer`, `Clipboard`, `Tools`, `Settings`) with collapsible `>` sections so active transfers and listeners stay uninterrupted across tabs.
-- **Lazy In-App Version Manager (Update / Stay / Rollback):**
-  - Silent async startup check against stable releases on `Nidralix/wirelessup` using `If-None-Match` (`ETag` / `304`) caching, 1x automatic transient retry, **MAJOR / SMALL** release tags, and plain-language diagnostics for offline/DNS, timeout, rate-limit, and SSL/captive-portal errors.
-  - **Windows:** caches the last 3 EXE versions locally in `%LOCALAPPDATA%\WirelessUP\versions\` for instant 1-second offline rollback, plus a **Push APK** button to relay updates to your phone over LAN.
-  - **Android:** pulls updates directly from GitHub or via Laptop LAN relay, supports **Update**, **Stay**, and **Rollback** (backs up settings automatically before uninstalling and restores them on launch).
-- **`?` Help Center & Interactive Spotlight Walkthrough:**
-  - Built-in `?` Help Center in both the PC Web Dashboard and Android app with quick usage guides, troubleshooting, and one-tap **Quick Tour** (5–6 steps), **Full Tour**, and **What's New** replay buttons.
-  - Modern dark coachmark tour with double-glow spotlight highlight, dynamic 4-direction 90° orthogonal elbow connector arrows + anchor dot, automatic accordion expansion / Android tab switching with settled layout measurement, `ResizeObserver` viewport clamping, and keyboard navigation (`Esc`, `←`, `→`).
-  - Smart **Major vs. Small Update** trigger rules: auto-runs a concise 5–6 step tour on first install or major version bumps (`MAJOR` increase / explicit `release_type: major`), and stays completely silent on small updates (`MINOR` / `PATCH` bugfixes) with anti-loop persistence.
+- **Desktop Landscape Workbench & Android 4-Tab UX (v7.0.0):**
+  - **Desktop (`>= 1024px`):** surface-layered dark workbench (`#0D0F13` / `#14171F` / `#1B1F2A`, Warm Amber `#E5A93C` accents, zero nested box-in-box clutter) with a sticky top command bar (live status + clickable `Pending PIN`, `OTP`, and non-blocking staged patch pill), a `320px` sticky scrollable Control & Connection sidebar (**Trusted Devices** always pinned at top, pure white quiet-zone QR box, collapsible Folders & spacious 2-row Versions), hairline rows, `14px` SVG chevrons, and `6px` dark scrollbars.
+  - **Android:** Native Java OS shell hosting a hot-patchable 4-tab WebView UI (`Transfer`, `Clipboard`, `Tools`, `Settings`) served over a secure virtual origin (`https://appassets.wirelessup.local/`) with zero dynamic `.dex` loading.
+- **Zero-Wait 2-Tier Hot-Patcher & Version Manager (PC + Android):**
+  - **0 ms Startup Network Wait:** Both Windows EXE and Android open straight into the dashboard using the active local patch (`<10 ms` local promotion of `pending_patch.json`), then check GitHub Releases (`ETag`/`304`) 2.5 seconds later in the background.
+  - **Instant Small Patches (`pc-patch-vX.Y.Z.zip` / `android-patch-vX.Y.Z.zip`):** Small updates download silently in the background with SHA-256 + Zip-Slip verification, show a non-blocking topbar pill (**Update vX.Y.Z ready · Apply** for `<1s` hot-reload without reinstalling the EXE/APK), or auto-apply on next launch. Up to 3 local patches and 3 EXE versions remain cached for offline rollback.
+  - **Automatic Crash & Watchdog Rollback:** Failed patches are quarantined (`.broken`) and rolled back automatically (PC boot exception / crash-loop guard; Android 5-second `onUiReady()` watchdog).
+  - **Zero-CMD Major Binary Swapper (Windows):** Major EXE upgrades swap via `new_exe --_finish-swap` with `PYINSTALLER_RESET_ENVIRONMENT=1` and `_MEI`-scrubbed `PATH` — zero `.cmd` scripts, zero flashing terminals, and zero `python311.dll` `_MEI` errors.
+  - Manual or `urgent: true` downloads show a clean dark progress bar with an immediate **Open Now / Skip** button to move the download to the background.
+- **`?` Help Center & True-Cutout Spotlight Walkthrough:**
+  - Built-in `?` Help Center in both the PC Web Dashboard and Android app with quick usage guides, troubleshooting, and one-tap **Quick Tour** (5 core steps), **Full Tour**, and **What's New** replay buttons.
+  - Dark blurred scrim (`2.5px` blur) with a true CSS `clip-path` cutout keeping the target 100% crisp and unblurred, Warm Amber `#E5A93C` highlight ring, 90° orthogonal SVG elbow connector rendered cleanly above the popover card, `ResizeObserver` viewport clamping, and keyboard navigation (`Esc`, `←`, `→`).
+  - Smart **Major vs. Small Update** trigger rules: auto-runs a concise 5-step tour on first install or major version bumps (`MAJOR` increase / explicit `release_type: major`), and stays completely silent on small updates (`MINOR` / `PATCH` bugfixes) with anti-loop persistence.
 - **Two-Way Clipboard Sync (Text & Images):**
   - **PC → Phone (auto by default):** `Ctrl+C` or `Win+Shift+S` pushes straight to your phone clipboard with Win32 lock retries, raw `PNG` clipboard support, and automatic sync on reconnect.
   - **Phone → PC without opening the app:** automatic in background on Android 8–9; on Android 10–14+, push in 1 tap via the **Send Clipboard** button on the connected notification, **Send to PC** in Android's text-selection toolbar (`ACTION_PROCESS_TEXT`), or the **Quick Settings Tile**.
@@ -89,6 +91,12 @@ powershell -ExecutionPolicy Bypass -File android-app\build-apk.ps1
 ```
 
 Outputs are written to `dist\WirelessUP.exe` and `dist\WirelessUP-Android.apk`.
+
+To package a full 4-asset release (`WirelessUP.exe`, `WirelessUP-Android.apk`, `pc-patch-vX.Y.Z.zip`, `android-patch-vX.Y.Z.zip`, and `SHA256SUMS.txt`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Build-Release.ps1 -Version 7.0.0 -ReleaseType major
+```
 
 ## Speed & Firewall Notes
 
