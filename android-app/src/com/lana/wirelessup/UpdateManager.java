@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedInputStream;
@@ -22,9 +23,13 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,12 +37,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLException;
 
 public final class UpdateManager {
     public static final String REPO = "Nidralix/wirelessup";
-    public static final String RELEASE_TYPE = "small";
+    public static final String RELEASE_TYPE = "major";
+    private static final String TAG = "WirelessUP-Updater";
     private static final String BACKUP_NAME = "wirelessup_settings_backup.json";
     private static final Pattern RELEASE_TYPE_PAT = Pattern.compile("release_type\\s*[:=]\\s*(major|small)\\b", Pattern.CASE_INSENSITIVE);
+
+    private static volatile String cachedEtag = "";
+    private static volatile List<ReleaseInfo> cachedReleases = new ArrayList<>();
 
     static final class ReleaseInfo {
         final String tag;
@@ -59,12 +69,22 @@ public final class UpdateManager {
         }
     }
 
+    static final class FetchResult {
+        final List<ReleaseInfo> releases;
+        final String errorCode;
+
+        FetchResult(List<ReleaseInfo> releases, String errorCode) {
+            this.releases = releases != null ? releases : new ArrayList<>();
+            this.errorCode = errorCode != null ? errorCode : "";
+        }
+    }
+
     public static String currentVersion(Context ctx) {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "5.1.0";
+            return pi.versionName != null ? pi.versionName : "6.0.0";
         } catch (Exception e) {
-            return "5.1.0";
+            return "6.0.0";
         }
     }
 
@@ -137,8 +157,28 @@ public final class UpdateManager {
         return out;
     }
 
+    public static String classifyException(Throwable e) {
+        if (e == null) return "network_error";
+        if (e instanceof SSLException) return "ssl_captive";
+        if (e instanceof UnknownHostException) return "offline_dns";
+        if (e instanceof SocketTimeoutException || e instanceof ConnectException || e instanceof SocketException) {
+            return "timeout_reset";
+        }
+        String msg = String.valueOf(e.getMessage()).toLowerCase(Locale.US);
+        if (msg.contains("ssl") || msg.contains("cert") || msg.contains("handshake")) return "ssl_captive";
+        if (msg.contains("unable to resolve") || msg.contains("unknownhost") || msg.contains("gai")) return "offline_dns";
+        if (msg.contains("timeout") || msg.contains("reset") || msg.contains("refused")) return "timeout_reset";
+        return "network_error";
+    }
+
     public static List<ReleaseInfo> fetchReleases(Context ctx, String laptopBaseUrl) {
+        return fetchReleasesResult(ctx, laptopBaseUrl).releases;
+    }
+
+    public static FetchResult fetchReleasesResult(Context ctx, String laptopBaseUrl) {
         List<ReleaseInfo> list = new ArrayList<>();
+        String lanErrCode = "";
+
         // 1. Try Laptop LAN cache / relay first if connected (works even when Phone has no internet)
         if (laptopBaseUrl != null && !laptopBaseUrl.isEmpty()) {
             try {
@@ -148,6 +188,7 @@ public final class UpdateManager {
                     st = ParallelUploader.postJson(laptopBaseUrl + "/api/updates/check", new JSONObject());
                     rels = st.optJSONArray("releases");
                 }
+                lanErrCode = st.optString("last_error_code", "");
                 if (rels != null) {
                     for (int i = 0; i < rels.length(); i++) {
                         JSONObject r = rels.optJSONObject(i);
@@ -161,9 +202,7 @@ public final class UpdateManager {
                         String relType = r.optString("release_type", "");
                         if (relType.isEmpty()) relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("notes", ""));
                         list.add(new ReleaseInfo(
-                            tag,
-                            ver,
-                            relType,
+                            tag, ver, relType,
                             r.optString("published_at", ""),
                             apk.optString("url", ""),
                             lan,
@@ -171,20 +210,51 @@ public final class UpdateManager {
                         ));
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                Log.w(TAG, "LAN update check failed: " + e.getMessage());
+            }
         }
 
-        // 2. Direct GitHub Stable Releases fallback when offline from laptop or empty
-        if (list.isEmpty()) {
+        if (!list.isEmpty()) {
+            Collections.sort(list, (a, b) -> compareVersions(b.version, a.version));
+            cachedReleases = new ArrayList<>(list);
+            return new FetchResult(list, "");
+        }
+
+        // 2. Direct GitHub Stable Releases with If-None-Match (ETag -> 304) + 1x retry
+        String errCode = "";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection conn = null;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(
+                conn = (HttpURLConnection) new URL(
                     "https://api.github.com/repos/" + REPO + "/releases?per_page=15"
                 ).openConnection();
                 conn.setConnectTimeout(7000);
                 conn.setReadTimeout(12000);
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.1");
-                if (conn.getResponseCode() == 200) {
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/6.0");
+                if (cachedEtag != null && !cachedEtag.isEmpty()) {
+                    conn.setRequestProperty("If-None-Match", cachedEtag);
+                }
+                int code = conn.getResponseCode();
+                if (code == 304) {
+                    return new FetchResult(new ArrayList<>(cachedReleases), "");
+                }
+                if (code == 403 || code == 429) {
+                    errCode = "rate_limit";
+                    break;
+                }
+                if (code >= 500) {
+                    errCode = "timeout_reset";
+                    if (attempt == 0) {
+                        try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+                        continue;
+                    }
+                    break;
+                }
+                if (code == 200) {
+                    String newEtag = conn.getHeaderField("ETag");
+                    if (newEtag != null && !newEtag.isEmpty()) cachedEtag = newEtag;
                     String raw = readStream(conn.getInputStream());
                     JSONArray arr = new JSONArray(raw);
                     for (int i = 0; i < arr.length(); i++) {
@@ -197,7 +267,7 @@ public final class UpdateManager {
                         for (int j = 0; j < assets.length(); j++) {
                             JSONObject a = assets.optJSONObject(j);
                             if (a == null) continue;
-                            String name = a.optString("name", "").toLowerCase();
+                            String name = a.optString("name", "").toLowerCase(Locale.US);
                             if (name.endsWith(".apk")) {
                                 String lan = (laptopBaseUrl != null && !laptopBaseUrl.isEmpty())
                                     ? (laptopBaseUrl + "/api/updates/apk/" + URLEncoder.encode(tag, "UTF-8"))
@@ -205,9 +275,7 @@ public final class UpdateManager {
                                 String ver = tag.replaceFirst("^[vV]", "");
                                 String relType = classifyUpdateType(currentVersion(ctx), ver, r.optString("body", ""));
                                 list.add(new ReleaseInfo(
-                                    tag,
-                                    ver,
-                                    relType,
+                                    tag, ver, relType,
                                     r.optString("published_at", ""),
                                     a.optString("browser_download_url", ""),
                                     lan,
@@ -217,13 +285,27 @@ public final class UpdateManager {
                             }
                         }
                     }
+                    Collections.sort(list, (a, b) -> compareVersions(b.version, a.version));
+                    cachedReleases = new ArrayList<>(list);
+                    return new FetchResult(list, "");
                 }
-                conn.disconnect();
-            } catch (Exception ignored) {}
+                errCode = "network_error";
+                break;
+            } catch (Exception e) {
+                Log.w(TAG, "GitHub update check failed: " + e.getMessage());
+                errCode = classifyException(e);
+                if (attempt == 0 && ("offline_dns".equals(errCode) || "timeout_reset".equals(errCode))) {
+                    try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+                    continue;
+                }
+                break;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
         }
 
-        Collections.sort(list, (a, b) -> compareVersions(b.version, a.version));
-        return list;
+        if (errCode.isEmpty() && !lanErrCode.isEmpty()) errCode = lanErrCode;
+        return new FetchResult(new ArrayList<>(cachedReleases), errCode);
     }
 
     public static File downloadApkToCache(Context ctx, ReleaseInfo rel) throws Exception {
@@ -243,7 +325,7 @@ public final class UpdateManager {
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(30000);
                 conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "WirelessUP-Android/5.1");
+                conn.setRequestProperty("User-Agent", "WirelessUP-Android/6.0");
                 if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP " + conn.getResponseCode());
                 try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
                      FileOutputStream fos = new FileOutputStream(tmp)) {
@@ -290,9 +372,6 @@ public final class UpdateManager {
             return;
         }
 
-        // Honest Android Rollback: Android forbids versionCode downgrade in-place.
-        // 1) Save settings backup + rollback APK into Download/WirelessUP/
-        // 2) Prompt clean uninstall -> user opens saved older APK -> settings auto-restore on launch.
         backupSettingsToDownloads(act);
         copyApkToDownloads(act, apkFile, "WirelessUP-" + rel.tag + ".apk");
         new AlertDialog.Builder(act)

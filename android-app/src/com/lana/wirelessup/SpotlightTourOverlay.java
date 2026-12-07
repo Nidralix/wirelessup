@@ -29,15 +29,16 @@ import java.util.List;
  * - Double glow emerald border (#34D399)
  * - Dynamic 90-degree orthogonal elbow connector arrow + anchor dot
  * - Dark floating popover card with Step X / N badge, pill progress dots, Skip / Back / Next(Done)
- * - Auto-scroll to off-screen targets, auto-skip hidden/null targets, anti-loop completion callback
+ * - Auto-switches Android tab and auto-expands collapsed > accordion, awaiting double view.post()
+ *   so layout bounds settle before measuring & drawing (QC #5)
  *
  * NOTE: Zero anonymous inner classes and zero private inner classes (JDK 26 + d8 R8 safety).
  */
 public final class SpotlightTourOverlay extends FrameLayout {
     private static final int C_SCRIM = 0xBD060608;
     private static final int C_CARD = Color.parseColor("#141418");
-    private static final int C_BTN = Color.parseColor("#1C1C21");
-    private static final int C_BORDER = Color.parseColor("#27272D");
+    private static final int C_BTN = Color.parseColor("#1C1C22");
+    private static final int C_BORDER = Color.parseColor("#26262E");
     private static final int C_TEXT = Color.parseColor("#ECECEF");
     private static final int C_MUTED = Color.parseColor("#8B8B96");
     private static final int C_PRIMARY = Color.parseColor("#F4F4F6");
@@ -50,12 +51,16 @@ public final class SpotlightTourOverlay extends FrameLayout {
 
     static final class TourStep {
         final View target;
+        final ScrollView scrollContainer;
+        final Runnable beforeShow;
         final String title;
         final String description;
         final String tourType;
 
-        TourStep(View target, String title, String description, String tourType) {
+        TourStep(View target, ScrollView scrollContainer, Runnable beforeShow, String title, String description, String tourType) {
             this.target = target;
+            this.scrollContainer = scrollContainer;
+            this.beforeShow = beforeShow;
             this.title = title;
             this.description = description;
             this.tourType = tourType;
@@ -227,7 +232,6 @@ public final class SpotlightTourOverlay extends FrameLayout {
     }
 
     private final Activity activity;
-    private final ScrollView scrollView;
     private final List<TourStep> steps;
     private final TourLabels labels;
     private final Runnable onFinish;
@@ -241,12 +245,13 @@ public final class SpotlightTourOverlay extends FrameLayout {
     private final Button nextBtn;
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener;
     private final ViewTreeObserver.OnScrollChangedListener scrollListener;
+    private ScrollView boundScroll;
     private int index = 0;
+    private int stepSeq = 0;
     private boolean dismissed = false;
 
     public static SpotlightTourOverlay start(
         Activity act,
-        ScrollView scroll,
         List<TourStep> allSteps,
         String tourType,
         TourLabels labels,
@@ -254,7 +259,7 @@ public final class SpotlightTourOverlay extends FrameLayout {
     ) {
         List<TourStep> active = new ArrayList<>();
         for (TourStep s : allSteps) {
-            if (s != null && tourType.equals(s.tourType) && isTargetUsable(s.target)) {
+            if (s != null && tourType.equals(s.tourType) && s.target != null && s.target.isAttachedToWindow()) {
                 active.add(s);
             }
         }
@@ -262,27 +267,21 @@ public final class SpotlightTourOverlay extends FrameLayout {
             if (onFinish != null) onFinish.run();
             return null;
         }
-        SpotlightTourOverlay overlay = new SpotlightTourOverlay(act, scroll, active, labels, onFinish);
+        SpotlightTourOverlay overlay = new SpotlightTourOverlay(act, active, labels, onFinish);
         ViewGroup decor = (ViewGroup) act.getWindow().getDecorView();
         decor.addView(overlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         overlay.showStep(0, 1);
         return overlay;
     }
 
-    private static boolean isTargetUsable(View v) {
-        return v != null && v.getVisibility() == View.VISIBLE && v.isAttachedToWindow();
-    }
-
     private SpotlightTourOverlay(
         Activity act,
-        ScrollView scroll,
         List<TourStep> steps,
         TourLabels labels,
         Runnable onFinish
     ) {
         super(act);
         this.activity = act;
-        this.scrollView = scroll;
         this.steps = steps;
         this.labels = labels;
         this.onFinish = onFinish;
@@ -304,7 +303,6 @@ public final class SpotlightTourOverlay extends FrameLayout {
         cardView.setPadding(dp(15), dp(14), dp(15), dp(12));
         cardView.setElevation(dp(12));
 
-        // Header: Step X / N badge (left) + pill progress dots (right)
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
@@ -332,7 +330,6 @@ public final class SpotlightTourOverlay extends FrameLayout {
         head.addView(dotsRow);
         cardView.addView(head);
 
-        // Body: concise title + description
         titleTxt = new TextView(act);
         titleTxt.setTextColor(C_TEXT);
         titleTxt.setTextSize(15);
@@ -347,7 +344,6 @@ public final class SpotlightTourOverlay extends FrameLayout {
         descTxt.setPadding(0, 0, 0, dp(12));
         cardView.addView(descTxt);
 
-        // Divider + Footer: Skip tour (left), Back + Next/Done (right)
         View div = new View(act);
         div.setBackgroundColor(C_BORDER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, dp(1));
@@ -385,9 +381,18 @@ public final class SpotlightTourOverlay extends FrameLayout {
 
         layoutListener = this::reposition;
         scrollListener = this::reposition;
-        if (scrollView != null) {
-            scrollView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-            scrollView.getViewTreeObserver().addOnScrollChangedListener(scrollListener);
+    }
+
+    private void bindScroll(ScrollView sv) {
+        if (boundScroll == sv) return;
+        if (boundScroll != null && boundScroll.getViewTreeObserver().isAlive()) {
+            boundScroll.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+            boundScroll.getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
+        }
+        boundScroll = sv;
+        if (boundScroll != null && boundScroll.getViewTreeObserver().isAlive()) {
+            boundScroll.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+            boundScroll.getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         }
     }
 
@@ -434,10 +439,8 @@ public final class SpotlightTourOverlay extends FrameLayout {
     public void finish(boolean notify) {
         if (dismissed) return;
         dismissed = true;
-        if (scrollView != null && scrollView.getViewTreeObserver().isAlive()) {
-            scrollView.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
-            scrollView.getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
-        }
+        stepSeq++;
+        bindScroll(null);
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).removeView(this);
         }
@@ -446,7 +449,7 @@ public final class SpotlightTourOverlay extends FrameLayout {
 
     private void showStep(int startIdx, int dir) {
         int i = startIdx;
-        while (i >= 0 && i < steps.size() && !isTargetUsable(steps.get(i).target)) {
+        while (i >= 0 && i < steps.size() && (steps.get(i).target == null || !steps.get(i).target.isAttachedToWindow())) {
             i += (dir >= 0 ? 1 : -1);
         }
         if (i < 0 || i >= steps.size()) {
@@ -454,7 +457,11 @@ public final class SpotlightTourOverlay extends FrameLayout {
             return;
         }
         index = i;
+        int mySeq = ++stepSeq;
         TourStep s = steps.get(index);
+        if (s.beforeShow != null) s.beforeShow.run();
+        bindScroll(s.scrollContainer);
+
         badgeTxt.setText(labels.stepPrefix + " " + (index + 1) + " / " + steps.size());
         titleTxt.setText(s.title);
         descTxt.setText(s.description);
@@ -463,10 +470,14 @@ public final class SpotlightTourOverlay extends FrameLayout {
         nextBtn.setText(index == steps.size() - 1 ? labels.done : labels.next);
         renderDots();
 
-        scrollTargetIntoView(s.target);
-        post(this::reposition);
-        postDelayed(this::reposition, 140);
-        postDelayed(this::reposition, 320);
+        // Double view.post() guarantees tab switch & accordion expansion finish layout before measuring (QC #5)
+        s.target.post(() -> s.target.post(() -> {
+            if (dismissed || mySeq != stepSeq) return;
+            scrollTargetIntoView(s.scrollContainer, s.target);
+            reposition();
+            postDelayed(() -> { if (!dismissed && mySeq == stepSeq) reposition(); }, 180);
+            postDelayed(() -> { if (!dismissed && mySeq == stepSeq) reposition(); }, 340);
+        }));
     }
 
     private void renderDots() {
@@ -485,25 +496,25 @@ public final class SpotlightTourOverlay extends FrameLayout {
         }
     }
 
-    private void scrollTargetIntoView(View target) {
-        if (scrollView == null || target == null) return;
+    private void scrollTargetIntoView(ScrollView sv, View target) {
+        if (sv == null || target == null) return;
         int[] tLoc = new int[2];
         int[] sLoc = new int[2];
         target.getLocationInWindow(tLoc);
-        scrollView.getLocationInWindow(sLoc);
-        int sh = scrollView.getHeight();
+        sv.getLocationInWindow(sLoc);
+        int sh = sv.getHeight();
         int relTop = tLoc[1] - sLoc[1];
         int relBottom = relTop + target.getHeight();
-        if (relTop < dp(64) || relBottom > sh - dp(120)) {
-            int desiredY = Math.max(0, scrollView.getScrollY() + relTop - sh / 4);
-            scrollView.smoothScrollTo(0, desiredY);
+        if (relTop < dp(48) || relBottom > sh - dp(120)) {
+            int desiredY = Math.max(0, sv.getScrollY() + relTop - sh / 5);
+            sv.smoothScrollTo(0, desiredY);
         }
     }
 
     private void reposition() {
         if (dismissed || index < 0 || index >= steps.size()) return;
         View target = steps.get(index).target;
-        if (!isTargetUsable(target)) {
+        if (target == null || !target.isAttachedToWindow() || target.getVisibility() != View.VISIBLE) {
             showStep(index + 1, 1);
             return;
         }
@@ -520,7 +531,7 @@ public final class SpotlightTourOverlay extends FrameLayout {
         float margin = dp(12);
         float safeTop = dp(32);
         float safeBottom = dp(24);
-        float gap = dp(30);
+        float gap = dp(28);
 
         float sl = Math.max(dp(4), (targetLoc[0] - overlayLoc[0]) - pad);
         float st = Math.max(dp(4), (targetLoc[1] - overlayLoc[1]) - pad);
