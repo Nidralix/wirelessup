@@ -347,8 +347,26 @@ class TestWirelessUPServer(unittest.TestCase):
         self.assertIn("offline_dns", html)
         self.assertIn("rate_limit", html)
         self.assertIn("ssl_captive", html)
-        # Anti-slop invariants: no neon magenta accent, no emoji header clutter
+        # v7.0.0 Visual QC Overhaul & Hot-Patcher UI invariants
+        self.assertIn("#0d0f13", html.lower())
+        self.assertIn("#14171f", html.lower())
+        self.assertIn("#1b1f2a", html.lower())
+        self.assertIn("#e5a93c", html.lower())
+        self.assertIn("backdrop-filter: blur(2.5px)", html)
+        self.assertIn("clip-path", html)
+        self.assertIn('id="tour-scrim"', html)
+        self.assertIn('class="acc-chev"', html)
+        self.assertIn("::-webkit-scrollbar", html)
+        self.assertIn("upd-row-top", html)
+        self.assertIn("upd-row-acts", html)
+        self.assertIn('id="chip-staged"', html)
+        self.assertIn("/api/updates/apply-staged", html)
+        self.assertIn("patch_progress", html)
+        self.assertIn("patch_applied", html)
+        self.assertIn("sidebar.scrollTop = 0", html)
+        # Anti-slop invariants: no neon magenta accent, no emoji header clutter, no SVG tour-blur haze
         self.assertNotIn("#ec4899", html.lower())
+        self.assertNotIn('id="tour-blur"', html)
         for slop_emoji in ("📡", "🚀", "📥", "📤", "📂", "📦", "⚠️", "👉", "🏠"):
             self.assertNotIn(slop_emoji, html, f"AI slop emoji found in ui.html: {slop_emoji}")
 

@@ -3,35 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#141418">
+<meta name="theme-color" content="#0D0F13">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>WirelessUP</title>
 <style>
 :root {
-  --bg: #0e0e10;
-  --surface: #151519;
-  --surface-2: #1c1c22;
-  --surface-hover: #212128;
-  --border: #26262e;
-  --border-hi: #3a3a45;
-  --text: #ececef;
-  --muted: #8b8b96;
-  --primary: #f4f4f6;
-  --primary-ink: #0e0e10;
-  --ok: #34d399;
-  --ok-bg: rgba(52, 211, 153, 0.11);
-  --ok-bd: rgba(52, 211, 153, 0.34);
-  --warn: #f59e0b;
-  --warn-bg: rgba(245, 158, 11, 0.11);
-  --warn-bd: rgba(245, 158, 11, 0.34);
-  --danger: #f87171;
+  --bg: #0D0F13;
+  --surface: #14171F;
+  --surface-elev: #1B1F2A;
+  --btn-sec: #1F2430;
+  --btn-sec-hover: #272D3C;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-hover: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.05);
+  --text: #F3F4F6;
+  --muted: #8B93A7;
+  --primary: #F3F4F6;
+  --primary-ink: #0D0F13;
+  --accent: #E5A93C;
+  --accent-bg: rgba(229, 169, 60, 0.13);
+  --accent-bd: rgba(229, 169, 60, 0.34);
+  --ok: #34D399;
+  --ok-bg: rgba(52, 211, 153, 0.10);
+  --ok-bd: rgba(52, 211, 153, 0.28);
+  --warn: #E5A93C;
+  --warn-bg: rgba(229, 169, 60, 0.12);
+  --warn-bd: rgba(229, 169, 60, 0.32);
+  --danger: #F87171;
+  --sans: "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.13); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
 html, body { overflow-x: hidden; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--sans);
   background: var(--bg);
   color: var(--text);
   font-size: 13.5px;
@@ -46,7 +62,7 @@ body {
   z-index: 30;
   height: 52px;
   border-bottom: 1px solid var(--border);
-  background: rgba(21, 21, 25, 0.96);
+  background: rgba(13, 15, 19, 0.94);
   backdrop-filter: blur(8px);
 }
 .topbar-in {
@@ -65,7 +81,7 @@ body {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
-  background: var(--surface-2);
+  background: var(--surface-elev);
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 1px 6px;
@@ -81,7 +97,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; flex-shrink: 0; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #4B5563; flex-shrink: 0; }
 .status.live .dot { background: var(--ok); }
 .status.live { color: var(--text); }
 
@@ -92,14 +108,15 @@ body {
   align-items: center;
   gap: 5px;
   height: 26px;
-  max-width: 152px;
-  padding: 0 9px;
+  max-width: 210px;
+  padding: 0 10px;
   border-radius: 99px;
   border: 1px solid var(--ok-bd);
   background: var(--ok-bg);
   color: var(--ok);
+  font-family: var(--sans);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -107,41 +124,50 @@ body {
   flex-shrink: 1;
 }
 .alert-chip:hover { border-color: var(--ok); }
-.alert-chip.warn { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn); }
-.alert-chip.muted-chip { border-color: var(--border); background: var(--surface-2); color: var(--muted); }
+.alert-chip.warn, .alert-chip.staged {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.alert-chip.staged:hover { border-color: var(--accent); background: rgba(229, 169, 60, 0.20); }
+.alert-chip.muted-chip { border-color: var(--border); background: var(--surface-elev); color: var(--muted); }
 
 .lang-sel {
   height: 28px;
-  background: var(--bg);
+  background: var(--surface-elev);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0 7px;
+  padding: 0 8px;
+  font-family: var(--sans);
   font-size: 12px;
   flex-shrink: 0;
 }
+.lang-sel:hover { border-color: var(--border-hover); }
 .help-btn {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid transparent;
+  background: var(--btn-sec);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 700;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.help-btn:hover { border-color: var(--ok); color: var(--ok); }
+.help-btn:hover { background: var(--btn-sec-hover); color: var(--accent); }
 
 /* Desktop Landscape 2-Column Shell (>= 1024px) & Single-Column Responsive (< 1024px) */
 .shell {
   max-width: 720px;
   margin: 0 auto;
-  padding: 14px 16px 24px;
+  padding: 14px 16px 28px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
@@ -161,48 +187,47 @@ body {
     max-height: calc(100vh - 78px);
     overflow-y: auto;
     scrollbar-gutter: stable;
-    padding-right: 2px;
+    padding-right: 4px;
   }
 }
 
-/* Panels & Collapsible Vertical > Accordions */
+/* Panels & Collapsible Vertical Accordions (Single-Surface, Zero Box-in-Box) */
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   min-width: 0;
+  transition: border-color 0.15s ease;
 }
-.panel-pad { padding: 12px 14px; }
+.panel:hover { border-color: var(--border-hover); }
+.panel-pad { padding: 13px 15px; }
 .acc-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
-  min-height: 40px;
+  padding: 10px 13px;
+  min-height: 42px;
   cursor: pointer;
   user-select: none;
+  border-radius: 10px;
+  transition: background 0.14s ease;
 }
-.acc-head:hover { background: rgba(255, 255, 255, 0.02); border-radius: 10px; }
-.acc-head-main { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+.acc-head:hover { background: rgba(255, 255, 255, 0.025); }
+.acc-head-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .acc-chev {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
+  width: 14px;
+  height: 14px;
   color: var(--muted);
   transition: transform 0.18s ease-out, color 0.18s ease-out;
   flex-shrink: 0;
+  display: block;
 }
 .acc:not(.collapsed) .acc-chev { transform: rotate(90deg); color: var(--text); }
 .acc-title-wrap { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.acc-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.acc-title-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .panel-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -219,19 +244,17 @@ body {
   margin-top: 1px;
 }
 .cnt-badge {
-  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 600;
   color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--surface-elev);
   border-radius: 99px;
   padding: 1px 7px;
   flex-shrink: 0;
 }
-.cnt-badge.ok { color: var(--ok); border-color: var(--ok-bd); background: var(--ok-bg); }
-.cnt-badge.warn { color: var(--warn); border-color: var(--warn-bd); background: var(--warn-bg); }
+.cnt-badge.ok { color: var(--ok); background: var(--ok-bg); }
+.cnt-badge.warn { color: var(--accent); background: var(--accent-bg); }
 .acc-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
 .acc-body {
@@ -242,43 +265,51 @@ body {
 .acc-body-in { overflow: hidden; min-height: 0; }
 .acc.collapsed .acc-body { grid-template-rows: 0fr; }
 .acc-inner {
-  padding: 0 12px 12px;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding: 10px 13px 12px;
+  border-top: 1px solid var(--hairline);
 }
 @media (prefers-reduced-motion: reduce) {
   .acc-body, .acc-chev, .tour-dot { transition: none !important; }
 }
 
-/* Buttons & Controls */
+/* Strict Button Hierarchy: Solid Primary / Borderless Secondary / Ghost Destructive */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 7px 12px;
   border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid transparent;
+  background: var(--btn-sec);
   color: var(--text);
+  font-family: var(--sans);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.btn:hover { border-color: var(--border-hi); background: var(--surface-hover); }
-.btn:active { opacity: 0.85; }
+.btn:hover { background: var(--btn-sec-hover); }
+.btn:active { opacity: 0.86; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn-primary {
   background: var(--primary);
   color: var(--primary-ink);
-  border-color: var(--primary);
-  font-weight: 600;
+  border-color: transparent;
+  font-weight: 500;
 }
-.btn-primary:hover { background: #e4e4e7; border-color: #e4e4e7; }
-.btn-sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
-.btn-danger { color: var(--danger); border-color: #3f1d1d; background: #1c1112; }
-.btn-danger:hover { border-color: #7f1d1d; background: #261416; }
+.btn-primary:hover { background: #FFFFFF; color: var(--primary-ink); }
+.btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
+.btn-danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn-danger:hover {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.10);
+}
 .btn-full { width: 100%; padding: 9px 14px; }
 .muted { font-size: 12px; color: var(--muted); }
 
@@ -298,28 +329,34 @@ body {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border-hi);
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0 5px;
 }
 
-/* QR & Path Controls */
-.qr-stack { display: flex; flex-direction: column; gap: 8px; }
+/* Pure #FFFFFF QR Frame & Clean Path Rows */
+.qr-stack { display: flex; flex-direction: column; gap: 10px; }
 .qr-top { display: flex; gap: 12px; align-items: center; }
-.qr-frame { background: #fff; padding: 5px; border-radius: 8px; line-height: 0; flex-shrink: 0; }
-.qr-frame svg { width: 118px; height: 118px; display: block; }
-.qr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.url-row { display: flex; gap: 5px; align-items: center; min-width: 0; }
+.qr-frame {
+  background: #FFFFFF;
+  padding: 10px;
+  border-radius: 10px;
+  line-height: 0;
+  flex-shrink: 0;
+}
+.qr-frame svg { width: 124px; height: 124px; display: block; shape-rendering: crispEdges; }
+.qr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.url-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .url-box {
   flex: 1;
   min-width: 0;
   font-family: var(--mono);
   font-size: 11.5px;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--surface-elev);
+  border: 1px solid transparent;
   border-radius: 6px;
-  padding: 5px 8px;
+  padding: 5px 9px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -327,18 +364,17 @@ body {
 }
 .ip-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
 
-.path-rows { display: flex; flex-direction: column; gap: 7px; }
+.path-rows { display: flex; flex-direction: column; gap: 0; }
 .path-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 9px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--hairline);
   min-width: 0;
 }
+.path-row:last-child { border-bottom: none; padding-bottom: 2px; }
 .path-meta { flex: 1; min-width: 0; }
 .path-tag { font-size: 11px; color: var(--muted); }
 .path-val {
@@ -348,65 +384,102 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* Clipboard & Settings */
-.clip-form { display: flex; gap: 6px; margin-bottom: 8px; }
+.clip-form { display: flex; gap: 6px; margin-bottom: 9px; }
 .clip-input {
   flex: 1;
   min-width: 0;
-  background: var(--bg);
+  background: var(--surface-elev);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 7px 10px;
+  font-family: var(--sans);
   font-size: 12.5px;
 }
-.clip-input:focus { outline: none; border-color: var(--border-hi); }
+.clip-input:focus { outline: none; border-color: var(--border-hover); }
 .clip-tools { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
-.chk input { accent-color: var(--ok); }
-.clip-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; }
+.chk input { accent-color: var(--accent); }
+.clip-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; flex-shrink: 0; cursor: pointer; }
 
-/* Compact Single-Line Hairline Table Rows (36-40px) */
+/* Borderless Single-Surface Hairline Lists (Zero Box-in-Box) */
 .list-scroll {
-  max-height: 230px;
+  max-height: 240px;
   overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  background: transparent;
 }
-.list-scroll.tall { max-height: 300px; }
+.list-scroll.tall { max-height: 310px; }
 .list { list-style: none; display: flex; flex-direction: column; }
 .row {
   display: flex;
   align-items: center;
   gap: 9px;
   min-height: 38px;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 6px;
   min-width: 0;
+  transition: background 0.12s ease;
 }
 .row:last-child { border-bottom: none; }
-.row:hover { background: rgba(255, 255, 255, 0.025); }
+.row:hover { background: var(--surface-elev); }
 .row.clickable { cursor: pointer; }
-.row.pending-row { background: rgba(52, 211, 153, 0.06); }
+.row.pending-row { background: var(--accent-bg); }
+
+/* Spacious 2-Row Versions & Updates List (Zero Truncation) */
+.upd-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 6px;
+  transition: background 0.12s ease;
+}
+.upd-row:last-child { border-bottom: none; }
+.upd-row:hover { background: var(--surface-elev); }
+.upd-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.upd-ver-wrap { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.upd-ver { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text); }
+.upd-meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.upd-row-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.upd-prog {
+  background: var(--surface-elev);
+  border-radius: 8px;
+  padding: 9px 10px;
+  margin-bottom: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.upd-prog-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.upd-prog-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .badge {
-  font-family: var(--mono);
   font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--surface-elev);
   border-radius: 4px;
-  padding: 2px 5px;
+  padding: 2px 6px;
   flex-shrink: 0;
   white-space: nowrap;
 }
-.badge-major { color: var(--ok); border-color: var(--ok-bd); background: var(--ok-bg); }
-.badge-small { color: var(--muted); }
+.badge-major { color: var(--ok); background: var(--ok-bg); }
+.badge-patch { color: var(--accent); background: var(--accent-bg); }
+.badge-small { color: var(--muted); background: var(--surface-elev); }
 
 .row-info {
   flex: 1;
@@ -437,28 +510,28 @@ body {
 }
 .row-info.stacked .row-name, .row-info.stacked .row-sub { width: 100%; flex: none; }
 .row-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-.empty { text-align: center; padding: 14px 10px; color: var(--muted); font-size: 12px; }
+.empty { text-align: center; padding: 14px 8px; color: var(--muted); font-size: 12px; }
 
 /* Upload Dropzone (Phone Browser) */
 .drop {
   display: block;
-  border: 1px dashed var(--border-hi);
-  background: var(--bg);
+  border: 1px dashed var(--border-hover);
+  background: var(--surface-elev);
   border-radius: 8px;
   padding: 20px 14px;
   text-align: center;
   cursor: pointer;
 }
-.drop.over { border-color: var(--ok); background: var(--surface-2); }
+.drop.over { border-color: var(--accent); background: var(--btn-sec); }
 .drop input { display: none; }
 .drop-title { font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
 .prog-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.prog-item { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; }
+.prog-item { background: var(--surface-elev); border-radius: 7px; padding: 8px 10px; }
 .prog-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 5px; }
 .prog-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prog-stat { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); flex-shrink: 0; }
-.bar { height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
-.bar-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.12s linear; }
+.bar { height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
 
 /* Breadcrumb & Updater Error Box */
 .crumb { display: flex; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
@@ -474,7 +547,7 @@ body {
   border-radius: 7px;
   border: 1px solid var(--warn-bd);
   background: var(--warn-bg);
-  color: #fcd34d;
+  color: #FCD34D;
   font-size: 11.5px;
   line-height: 1.4;
 }
@@ -483,7 +556,8 @@ body {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(6, 8, 12, 0.78);
+  backdrop-filter: blur(2.5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -494,92 +568,106 @@ body {
   width: 100%;
   max-width: 720px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--border-hover);
+  border-radius: 12px;
   overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--hairline);
 }
 .modal-body { padding: 14px; text-align: center; }
 .modal-body img, .modal-body video { max-width: 100%; max-height: 74vh; border-radius: 6px; }
 .modal-body audio { width: 100%; }
 .modal-body iframe { width: 100%; height: 72vh; border: none; background: #fff; border-radius: 6px; }
 
-.help-body { padding: 14px 16px; text-align: left; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.help-body { padding: 14px 16px; text-align: left; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 13px; }
 .help-tour-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--surface-elev);
 }
 .help-sec-title { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-.help-list { display: flex; flex-direction: column; gap: 7px; }
-.help-item { padding: 9px 11px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+.help-list { display: flex; flex-direction: column; gap: 6px; }
+.help-item { padding: 9px 11px; border-radius: 8px; background: var(--surface-elev); }
 .help-item-t { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
 .help-item-d { font-size: 12px; color: var(--muted); line-height: 1.5; }
 
-/* Interactive Spotlight Walkthrough Overlay */
+/* Interactive True-Cutout Spotlight Walkthrough (Warm Amber, Zero Haze) */
 .tour-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
-.tour-svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; }
-.tour-glow-outer { fill: none; stroke: rgba(52, 211, 153, 0.34); stroke-width: 8; }
-.tour-glow-inner { fill: none; stroke: #34d399; stroke-width: 2; }
-.tour-elbow { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tour-arrow-tip { fill: none; stroke: #34d399; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tour-anchor-halo { fill: rgba(52, 211, 153, 0.24); }
-.tour-anchor-dot { fill: #34d399; stroke: #0e0e10; stroke-width: 1.5; }
+.tour-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(6, 8, 12, 0.72);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  pointer-events: auto;
+}
 .tour-card {
   position: fixed;
-  width: 324px;
+  width: 326px;
   max-width: calc(100vw - 24px);
-  background: #141418;
-  border: 1px solid rgba(52, 211, 153, 0.44);
+  background: #14171F;
+  border: 1px solid rgba(229, 169, 60, 0.36);
   border-radius: 12px;
-  padding: 14px 16px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  padding: 15px 16px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.78);
   pointer-events: auto;
   z-index: 92;
 }
+.tour-svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 94;
+}
+.tour-ring-rect { fill: none; stroke: #E5A93C; stroke-width: 1.75; }
+.tour-elbow { fill: none; stroke: #E5A93C; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tour-arrow-tip { fill: none; stroke: #E5A93C; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tour-anchor-halo { fill: rgba(229, 169, 60, 0.22); }
+.tour-anchor-dot { fill: #E5A93C; stroke: #0D0F13; stroke-width: 1.5; }
 .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .tour-badge {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
-  color: var(--ok);
-  background: var(--ok-bg);
-  border: 1px solid var(--ok-bd);
+  color: var(--accent);
+  background: var(--accent-bg);
   border-radius: 99px;
   padding: 2px 9px;
 }
 .tour-dots { display: flex; align-items: center; gap: 5px; }
-.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: #3f3f46; transition: width 0.2s ease, background 0.2s ease; }
-.tour-dot.active { width: 18px; background: var(--ok); }
+.tour-dot { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); transition: width 0.2s ease, background 0.2s ease; }
+.tour-dot.active { width: 18px; background: var(--accent); }
 .tour-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
-.tour-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 13px; }
-.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
-.tour-skip { background: transparent; border: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.tour-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.tour-skip { background: transparent; border: none; color: var(--muted); font-family: var(--sans); font-size: 12px; cursor: pointer; padding: 4px 2px; }
 .tour-skip:hover { color: var(--text); }
 .tour-nav { display: flex; align-items: center; gap: 6px; }
 
 .footer {
   max-width: 1220px;
-  margin: 4px auto 20px;
+  margin: 4px auto 22px;
   padding: 0 16px;
   display: flex;
   justify-content: space-between;
   font-size: 11.5px;
-  color: #63636e;
+  color: #5C6478;
 }
 .hidden { display: none !important; }
 </style>
@@ -589,11 +677,12 @@ body {
   <div class="topbar-in">
     <div class="top-left">
       <div class="brand">WirelessUP</div>
-      <span class="ver-pill" id="top-ver">v6.0.1</span>
+      <span class="ver-pill" id="top-ver">v7.0.0</span>
       <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting</span></div>
     </div>
     <div class="top-right">
       <div class="chip-group">
+        <button class="alert-chip staged hidden" id="chip-staged" type="button" onclick="applyStagedPatch(this)"></button>
         <button class="alert-chip warn hidden" id="chip-pin" type="button" onclick="jumpToSection('devices-card')">PIN</button>
         <button class="alert-chip hidden" id="chip-otp" type="button" onclick="jumpToSection('pnotif-card')">OTP</button>
         <button class="alert-chip hidden" id="chip-upd" type="button" onclick="jumpToSection('updates-card')">Update</button>
@@ -616,7 +705,7 @@ body {
     <section class="panel acc" id="devices-card" data-acc="devices-card">
       <div class="acc-head" onclick="toggleAccordion('devices-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div class="acc-title-wrap">
             <div class="acc-title-line">
               <span class="panel-title" data-i18n="dev_lbl">Trusted Devices &amp; USB</span>
@@ -643,7 +732,7 @@ body {
     <section class="panel acc" id="laptop-qr-card" data-acc="laptop-qr-card">
       <div class="acc-head" onclick="toggleAccordion('laptop-qr-card', true)">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div class="acc-title-wrap">
             <div class="acc-title-line">
               <span class="panel-title" data-i18n="connect_phone">Connect Phone / QR</span>
@@ -673,7 +762,7 @@ body {
     <section class="panel acc collapsed" id="laptop-dir-card" data-acc="laptop-dir-card">
       <div class="acc-head" onclick="toggleAccordion('laptop-dir-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div class="acc-title-wrap">
             <div class="acc-title-line">
               <span class="panel-title" data-i18n="folders">Folders &amp; Auto-Open</span>
@@ -714,11 +803,11 @@ body {
     <section class="panel acc collapsed" id="updates-card" data-acc="updates-card">
       <div class="acc-head" onclick="toggleAccordion('updates-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div class="acc-title-wrap">
             <div class="acc-title-line">
               <span class="panel-title" data-i18n="upd_lbl">Versions &amp; Updates</span>
-              <span class="cnt-badge" id="upd-cur-lbl">v6.0.1</span>
+              <span class="cnt-badge" id="upd-cur-lbl">v7.0.0</span>
             </div>
           </div>
         </div>
@@ -731,8 +820,19 @@ body {
           <span id="upd-err-msg"></span>
           <button class="btn btn-sm" type="button" onclick="checkUpdates(document.getElementById('upd-check-btn'))" data-i18n="retry">Retry</button>
         </div>
+        <div class="upd-prog hidden" id="upd-prog-box">
+          <div class="upd-prog-top">
+            <span id="upd-prog-lbl">Downloading...</span>
+            <span class="prog-stat" id="upd-prog-stat">0%</span>
+          </div>
+          <div class="bar"><div class="bar-fill" id="upd-prog-fill"></div></div>
+          <div class="upd-prog-foot">
+            <span class="muted" id="upd-prog-sub"></span>
+            <button class="btn btn-sm" type="button" onclick="skipManualProgress()" data-i18n="upd_skip_bg">Open Now / Skip</button>
+          </div>
+        </div>
         <div class="muted" id="upd-msg" style="margin-bottom:6px"></div>
-        <div class="list-scroll" style="max-height:210px"><ul class="list" id="upd-list"></ul></div>
+        <div class="list-scroll" style="max-height:240px"><ul class="list" id="upd-list"></ul></div>
       </div></div></div>
     </section>
   </aside>
@@ -767,7 +867,7 @@ body {
     <section class="panel acc hidden" id="shelf-card" data-acc="shelf-card">
       <div class="acc-head" onclick="toggleAccordion('shelf-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" data-i18n="shelf_lbl">Staging Shelf</span>
           <span class="cnt-badge" id="shelf-cnt">0</span>
         </div>
@@ -786,7 +886,7 @@ body {
     <section class="panel acc hidden" id="inbox-card" data-acc="inbox-card">
       <div class="acc-head" onclick="toggleAccordion('inbox-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" id="inbox-title">Shared to Phone</span>
           <span class="cnt-badge ok" id="inbox-cnt">0</span>
         </div>
@@ -803,7 +903,7 @@ body {
     <section class="panel acc" id="browser-card" data-acc="browser-card">
       <div class="acc-head" onclick="toggleAccordion('browser-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" id="browser-title">Incoming Files (Phone → PC)</span>
           <span class="cnt-badge" id="files-cnt">0</span>
         </div>
@@ -821,7 +921,7 @@ body {
     <section class="panel acc" id="clipboard-card" data-acc="clipboard-card">
       <div class="acc-head" onclick="toggleAccordion('clipboard-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" data-i18n="clip_lbl">Clipboard &amp; Notes (Text / Image)</span>
           <span class="cnt-badge" id="clip-cnt">0</span>
         </div>
@@ -849,7 +949,7 @@ body {
     <section class="panel acc collapsed hidden" id="pnotif-card" data-acc="pnotif-card">
       <div class="acc-head" onclick="toggleAccordion('pnotif-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" data-i18n="pnotif_lbl">Phone Notifications &amp; OTP</span>
           <span class="cnt-badge" id="pnotif-cnt">0</span>
         </div>
@@ -867,7 +967,7 @@ body {
     <section class="panel acc collapsed hidden" id="history-card" data-acc="history-card">
       <div class="acc-head" onclick="toggleAccordion('history-card')">
         <div class="acc-head-main">
-          <span class="acc-chev">&gt;</span>
+          <svg class="acc-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="panel-title" data-i18n="hist_lbl">Transfer History (Last 20)</span>
           <span class="cnt-badge" id="hist-cnt">0</span>
         </div>
@@ -910,7 +1010,7 @@ body {
     <div class="modal-head">
       <div style="display:flex;align-items:center;gap:8px">
         <span class="panel-title" data-i18n="help_title">Help Center</span>
-        <span class="badge" id="help-ver-badge">v6.0.0</span>
+        <span class="badge" id="help-ver-badge">v7.0.0</span>
       </div>
       <button class="btn btn-sm" onclick="closeHelpModal()" data-i18n="close">Close</button>
     </div>
@@ -939,24 +1039,7 @@ body {
 </div>
 
 <div class="tour-root hidden" id="tour-root">
-  <svg class="tour-svg" id="tour-svg" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <mask id="tour-mask">
-        <rect x="0" y="0" width="100%" height="100%" fill="#ffffff"></rect>
-        <rect id="tour-cutout-rect" x="0" y="0" width="0" height="0" rx="10" ry="10" fill="#000000"></rect>
-      </mask>
-      <filter id="tour-blur" x="-30%" y="-30%" width="160%" height="160%">
-        <feGaussianBlur stdDeviation="3.5"></feGaussianBlur>
-      </filter>
-    </defs>
-    <rect x="0" y="0" width="100%" height="100%" fill="rgba(6, 6, 8, 0.74)" mask="url(#tour-mask)"></rect>
-    <rect class="tour-glow-outer" id="tour-glow-outer" x="0" y="0" width="0" height="0" rx="12" ry="12" filter="url(#tour-blur)"></rect>
-    <rect class="tour-glow-inner" id="tour-glow-inner" x="0" y="0" width="0" height="0" rx="10" ry="10"></rect>
-    <path class="tour-elbow" id="tour-elbow" d=""></path>
-    <path class="tour-arrow-tip" id="tour-arrow-tip" d=""></path>
-    <circle class="tour-anchor-halo" id="tour-anchor-halo" cx="-20" cy="-20" r="8"></circle>
-    <circle class="tour-anchor-dot" id="tour-anchor-dot" cx="-20" cy="-20" r="4"></circle>
-  </svg>
+  <div class="tour-scrim" id="tour-scrim"></div>
   <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
     <div class="tour-head">
       <span class="tour-badge" id="tour-step-badge">Step 1 / 1</span>
@@ -972,6 +1055,13 @@ body {
       </div>
     </div>
   </div>
+  <svg class="tour-svg" id="tour-svg" xmlns="http://www.w3.org/2000/svg">
+    <rect class="tour-ring-rect" id="tour-ring-rect" x="0" y="0" width="0" height="0" rx="10" ry="10"></rect>
+    <path class="tour-elbow" id="tour-elbow" d=""></path>
+    <path class="tour-arrow-tip" id="tour-arrow-tip" d=""></path>
+    <circle class="tour-anchor-halo" id="tour-anchor-halo" cx="-20" cy="-20" r="8"></circle>
+    <circle class="tour-anchor-dot" id="tour-anchor-dot" cx="-20" cy="-20" r="4"></circle>
+  </svg>
 </div>
 
 <footer class="footer">
@@ -1007,8 +1097,10 @@ const I18N = {
     auto_open_lbl: "Auto-open received files", open_explorer: "File Explorer",
     open_default: "Default App", open_custom: "Custom (.exe)", pick_app_btn: "Choose .exe", open_local: "Open",
     upd_lbl: "Versions & Updates", upd_check: "Check", upd_update: "Update", retry: "Retry",
-    upd_rollback: "Rollback", upd_stay: "Stay", upd_push_apk: "Push APK", upd_installed: "Installed",
+    upd_rollback: "Rollback", upd_stay: "Stay", upd_push_apk: "Push APK", upd_push_patch: "Push Patch", upd_installed: "Installed",
     upd_cached: "Offline ready", upd_none: "No releases fetched yet. Click Check.", upd_avail: "Update", upd_offline: "Offline",
+    upd_patch_badge: "PATCH", upd_staged_pill: "Update {tag} ready · Apply", upd_skip_bg: "Open Now / Skip",
+    upd_bg_notice: "Downloading in background — ready on next launch", upd_busy_notice: "Transfer or pairing active — patch will apply on next launch",
     err_offline_dns: "Offline or DNS unavailable — cannot reach GitHub right now. Cached local versions remain available for offline rollback.",
     err_timeout_reset: "Connection to GitHub timed out or was interrupted. Check your internet and click Retry.",
     err_rate_limit: "GitHub API rate limit reached. Wait a few minutes before retrying, or use locally cached versions below.",
@@ -1065,7 +1157,7 @@ const I18N = {
     hf_2_t: "Where did the QR code go?",
     hf_2_d: "Once at least one phone is trusted, QR auto-collapses to save sidebar space. Click 'Connect Phone / QR' to reveal it, or it auto-expands if you click Forget All.",
     hf_3_t: "Walkthrough behavior on updates",
-    hf_3_d: "First Install and Major Updates (like v6.0.0) run a concise 5–6 step spotlight tour. Small Updates (MINOR/PATCH bugfixes) stay completely silent.",
+    hf_3_d: "First Install and Major Updates (like v7.0.0) run a concise 5–6 step spotlight tour. Small Updates (MINOR/PATCH bugfixes) stay completely silent.",
     hf_4_t: "Keyboard controls during tour",
     hf_4_d: "Press ArrowLeft / ArrowRight to navigate steps, or Esc to dismiss and persist completion immediately.",
   },
@@ -1086,8 +1178,10 @@ const I18N = {
     auto_open_lbl: "收到文件后自动打开", open_explorer: "资源管理器",
     open_default: "默认应用", open_custom: "自定义 (.exe)", pick_app_btn: "选择 .exe", open_local: "打开",
     upd_lbl: "版本与更新", upd_check: "检查", upd_update: "更新", retry: "重试",
-    upd_rollback: "回退", upd_stay: "保持", upd_push_apk: "推送 APK", upd_installed: "当前版本",
+    upd_rollback: "回退", upd_stay: "保持", upd_push_apk: "推送 APK", upd_push_patch: "推送补丁", upd_installed: "当前版本",
     upd_cached: "本地缓存可用", upd_none: "暂无版本记录，点击检查。", upd_avail: "可更新", upd_offline: "离线",
+    upd_patch_badge: "补丁", upd_staged_pill: "更新 {tag} 已就绪 · 应用", upd_skip_bg: "立即打开 / 跳过",
+    upd_bg_notice: "正在后台下载 — 下次启动自动生效", upd_busy_notice: "传输或配对进行中 — 下次启动时自动应用更新",
     err_offline_dns: "当前离线或 DNS 解析失败 — 暂时无法连接 GitHub。本地缓存版本仍可直接离线回退。",
     err_timeout_reset: "连接 GitHub 超时或中断，请检查网络后点击重试。",
     err_rate_limit: "已达到 GitHub API 速率限制，请稍后再试，或使用下方本地缓存版本。",
@@ -1144,7 +1238,7 @@ const I18N = {
     hf_2_t: "二维码去哪了？",
     hf_2_d: "已有信任手机后二维码会自动折叠以节省空间，点击“连接手机 / 二维码”即可展开；全部忘记后会自动重新展开。",
     hf_3_t: "更新后何时自动弹出引导？",
-    hf_3_d: "仅首次安装或大版本更新（如 v6.0.0）自动播放 5-6 步精简导览，小版本静默不打扰。",
+    hf_3_d: "仅首次安装或大版本更新（如 v7.0.0）自动播放 5-6 步精简导览，小版本静默不打扰。",
     hf_4_t: "引导快捷键",
     hf_4_d: "左右方向键切换步骤，按 Esc 立即关闭并保存进度。",
   },
@@ -1165,8 +1259,10 @@ const I18N = {
     auto_open_lbl: "수신 파일 자동 열기", open_explorer: "파일 탐색기",
     open_default: "기본 앱", open_custom: "사용자 앱 (.exe)", pick_app_btn: ".exe 선택", open_local: "열기",
     upd_lbl: "버전 및 업데이트", upd_check: "확인", upd_update: "업데이트", retry: "다시 시도",
-    upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "APK 푸시", upd_installed: "설치됨",
+    upd_rollback: "롤백", upd_stay: "유지", upd_push_apk: "APK 푸시", upd_push_patch: "패치 푸시", upd_installed: "설치됨",
     upd_cached: "오프라인 캐시됨", upd_none: "릴리스 목록 없음. 확인을 클릭하세요.", upd_avail: "업데이트", upd_offline: "오프라인",
+    upd_patch_badge: "PATCH", upd_staged_pill: "업데이트 {tag} 준비됨 · 적용", upd_skip_bg: "지금 열기 / 건너뛰기",
+    upd_bg_notice: "백그라운드 다운로드 중 — 다음 실행 시 자동 적용", upd_busy_notice: "전송 또는 페어링 진행 중 — 다음 실행 시 적용됩니다",
     err_offline_dns: "오프라인 또는 DNS 오류 — GitHub에 연결할 수 없습니다. 로컬 캐시 버전으로 오프라인 롤백이 가능합니다.",
     err_timeout_reset: "GitHub 연결 시간이 초과되거나 끊겼습니다. 인터넷을 확인하고 다시 시도하세요.",
     err_rate_limit: "GitHub API 요청 한도에 도달했습니다. 잠시 후 다시 시도하거나 로컬 캐시 버전을 사용하세요.",
@@ -1223,7 +1319,7 @@ const I18N = {
     hf_2_t: "QR 코드가 접혀 있나요?",
     hf_2_d: "기기가 1대 이상 등록되면 자동으로 접히며, 모두 삭제하면 다시 자동으로 펼쳐집니다.",
     hf_3_t: "업데이트 시 투어 동작",
-    hf_3_d: "최초 설치와 메이저 업데이트(v6.0.0)만 5-6단계 핵심 투어를 자동 실행하고 소규모 업데이트는 조용히 넘어갑니다.",
+    hf_3_d: "최초 설치와 메이저 업데이트(v7.0.0)만 5-6단계 핵심 투어를 자동 실행하고 소규모 업데이트는 조용히 넘어갑니다.",
     hf_4_t: "투어 키보드 단축키",
     hf_4_d: "좌/우 방향키로 이동하고 Esc로 즉시 닫고 저장합니다.",
   },
@@ -1244,8 +1340,10 @@ const I18N = {
     auto_open_lbl: "Otomatis buka file masuk", open_explorer: "File Explorer",
     open_default: "App Default", open_custom: "App Pilihan (.exe)", pick_app_btn: "Pilih .exe", open_local: "Buka",
     upd_lbl: "Versi & Pembaruan", upd_check: "Cek", upd_update: "Update", retry: "Coba lagi",
-    upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK", upd_installed: "Terpasang",
+    upd_rollback: "Rollback", upd_stay: "Tetap", upd_push_apk: "Kirim APK", upd_push_patch: "Kirim Patch", upd_installed: "Terpasang",
     upd_cached: "Siap offline", upd_none: "Belum ada daftar rilis. Klik Cek.", upd_avail: "Update", upd_offline: "Offline",
+    upd_patch_badge: "PATCH", upd_staged_pill: "Update {tag} siap · Terapkan", upd_skip_bg: "Buka Sekarang / Lewati",
+    upd_bg_notice: "Mengunduh di latar belakang — aktif saat dibuka ulang", upd_busy_notice: "Transfer atau pairing sedang aktif — patch aktif saat dibuka ulang",
     err_offline_dns: "Offline atau DNS bermasalah — GitHub tidak dapat dijangkau saat ini. Versi cache lokal tetap tersedia untuk rollback offline.",
     err_timeout_reset: "Koneksi ke GitHub timeout atau terputus. Cek internet lalu klik Coba lagi.",
     err_rate_limit: "Batas kuota GitHub API tercapai. Tunggu beberapa menit sebelum cek ulang, atau pakai versi cache lokal di bawah.",
@@ -1302,7 +1400,7 @@ const I18N = {
     hf_2_t: "Ke mana kotak QR Code?",
     hf_2_d: "Begitu ada minimal 1 HP terpercaya, QR otomatis melipat agar sidebar lega. Klik 'Sambungkan HP / QR' untuk membukanya, atau otomatis terbuka lagi saat Lupakan Semua.",
     hf_3_t: "Kapan tur panduan muncul otomatis?",
-    hf_3_d: "Hanya saat instalasi pertama dan Major Update (seperti v6.0.0) dengan 5–6 langkah ringkas. Update kecil (MINOR/PATCH) diabaikan total agar tidak mengganggu.",
+    hf_3_d: "Hanya saat instalasi pertama dan Major Update (seperti v7.0.0) dengan 5–6 langkah ringkas. Update kecil (MINOR/PATCH) diabaikan total agar tidak mengganggu.",
     hf_4_t: "Kontrol keyboard saat tur",
     hf_4_d: "Gunakan panah kiri/kanan untuk berpindah langkah, atau tekan Esc untuk keluar dan langsung menyimpan status.",
   },
@@ -1328,6 +1426,13 @@ let DEVICE_TOKEN = localStorage.getItem("wup_dev_tok") || "";
 let activePairReqId = "";
 let pairPollTimer = null;
 let qrUserToggled = false;
+let sidebarScrollLockedOnce = false;
+let manualProgressHidden = false;
+
+function resetSidebarScroll() {
+  const sidebar = document.getElementById("desktop-sidebar");
+  if (sidebar) sidebar.scrollTop = 0;
+}
 
 const ACC_DEFAULTS = {
   "devices-card": true,
@@ -1509,6 +1614,10 @@ async function initApp() {
     IS_LOCAL ? loadHistory() : Promise.resolve(),
     IS_LOCAL ? loadPhoneNotifs() : Promise.resolve(),
   ]);
+  if (IS_LOCAL) {
+    resetSidebarScroll();
+    requestAnimationFrame(resetSidebarScroll);
+  }
   connectSSE();
   bindPhoneUpload();
   maybeAutoStartTour();
@@ -1704,6 +1813,7 @@ function renderUpdates(st) {
   if (!IS_LOCAL || !st) return;
   cachedUpdates = st;
   const d = tr();
+  const chipStaged = document.getElementById("chip-staged");
   const chipUpd = document.getElementById("chip-upd");
   const curBadge = document.getElementById("upd-cur-lbl");
   const errBox = document.getElementById("upd-err-box");
@@ -1711,8 +1821,22 @@ function renderUpdates(st) {
 
   const hasErr = Boolean(st.last_error_code || st.last_error);
   const isSilentErr = hasErr && Boolean(st.last_check_silent);
+  const stagedTag = st.staged_patch_tag || "";
 
-  if (st.update_available && st.latest_tag) {
+  if (chipStaged) {
+    if (stagedTag) {
+      chipStaged.textContent = (d.upd_staged_pill || "Update {tag} ready · Apply").replace("{tag}", stagedTag);
+      chipStaged.classList.remove("hidden");
+    } else {
+      chipStaged.classList.add("hidden");
+    }
+  }
+
+  if (stagedTag) {
+    chipUpd.className = "alert-chip hidden";
+    curBadge.textContent = stagedTag;
+    curBadge.className = "cnt-badge warn";
+  } else if (st.update_available && st.latest_tag) {
     chipUpd.textContent = `${d.upd_avail} ${st.latest_tag}`;
     chipUpd.className = "alert-chip";
     curBadge.textContent = st.latest_tag;
@@ -1728,7 +1852,6 @@ function renderUpdates(st) {
     curBadge.className = "cnt-badge";
   }
 
-  // Silent startup offline -> calm badge only; manual check -> clear localized diagnosis + Retry
   if (hasErr && !isSilentErr) {
     errMsg.textContent = localizedUpdaterError(st.last_error_code, st.last_error);
     errBox.classList.remove("hidden");
@@ -1745,14 +1868,15 @@ function renderUpdates(st) {
   list.innerHTML = rels.map(r => {
     const isCur = r.relation === "current";
     const isNewer = r.relation === "newer";
-    const subParts = [];
-    if (r.published_at) subParts.push(r.published_at.slice(0, 10));
-    if (r.cached_exe) subParts.push(d.upd_cached);
-    if (r.exe && r.exe.size) subParts.push(fmtSize(r.exe.size));
+    const isMajor = (r.release_type || "").toLowerCase() === "major";
+    const isHotPatch = Boolean(r.can_hot_patch);
+    const metaRight = isCur
+      ? d.upd_installed
+      : (r.published_at ? r.published_at.slice(0, 10) : ((r.cached_patch || r.cached_exe) ? d.upd_cached : ""));
     const acts = [];
     if (isCur) {
       acts.push(`<span class="badge badge-major">${esc(d.upd_installed)}</span>`);
-    } else if (r.exe || r.cached_exe) {
+    } else if (isHotPatch || r.exe || r.cached_exe) {
       const btnCls = isNewer ? "btn btn-sm btn-primary" : "btn btn-sm";
       const lbl = isNewer ? d.upd_update : d.upd_rollback;
       acts.push(`<button class="${btnCls}" data-tag="${esc(r.tag)}" onclick="applyPcVersion(this.dataset.tag, this)">${esc(lbl)}</button>`);
@@ -1760,25 +1884,105 @@ function renderUpdates(st) {
         acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="stayOnCurrent(this.dataset.tag)">${esc(d.upd_stay)}</button>`);
       }
     }
-    if (r.apk) {
+    if (r.android_patch && !isMajor) {
+      acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="pushAndroidApk(this.dataset.tag, this)">${esc(d.upd_push_patch || d.upd_push_apk)}</button>`);
+    } else if (r.apk) {
       acts.push(`<button class="btn btn-sm" data-tag="${esc(r.tag)}" onclick="pushAndroidApk(this.dataset.tag, this)">${esc(d.upd_push_apk)}</button>`);
     }
-    const isMajor = (r.release_type || "").toLowerCase() === "major";
     const typeBadge = `<span class="badge ${isMajor ? "badge-major" : "badge-small"}">${esc(isMajor ? d.rel_major : d.rel_small)}</span>`;
-    return `<li class="row">
-      <div class="row-info stacked">
-        <div class="row-name" style="display:flex;align-items:center;gap:5px">${esc(r.tag)} ${typeBadge}</div>
-        <div class="row-sub" title="${esc(subParts.join(" · "))}">${esc(subParts.join(" · "))}</div>
+    const patchBadge = isHotPatch ? `<span class="badge badge-patch">${esc(d.upd_patch_badge || "PATCH")}</span>` : "";
+    return `<li class="upd-row">
+      <div class="upd-row-top">
+        <div class="upd-ver-wrap"><span class="upd-ver">${esc(r.tag)}</span>${typeBadge}${patchBadge}</div>
+        <span class="upd-meta">${esc(metaRight)}</span>
       </div>
-      <div class="row-acts">${acts.join("")}</div>
+      <div class="upd-row-acts">${acts.join("")}</div>
     </li>`;
   }).join("");
+}
+
+function skipManualProgress() {
+  manualProgressHidden = true;
+  showEl("upd-prog-box", false);
+  const msg = document.getElementById("upd-msg");
+  if (msg) msg.textContent = tr().upd_bg_notice || "Downloading in background";
+}
+
+function updateManualProgress(ev) {
+  if (manualProgressHidden || !ev) return;
+  showEl("upd-prog-box", true);
+  const pct = Math.max(0, Math.min(100, Number(ev.percent || 0)));
+  const fill = document.getElementById("upd-prog-fill");
+  const stat = document.getElementById("upd-prog-stat");
+  const lbl = document.getElementById("upd-prog-lbl");
+  const sub = document.getElementById("upd-prog-sub");
+  if (fill) fill.style.width = pct + "%";
+  if (stat) stat.textContent = pct + "%";
+  if (lbl) lbl.textContent = `Updating ${ev.tag || ""}...`;
+  if (sub && ev.total > 0) sub.textContent = `${fmtSize(ev.done || 0)} / ${fmtSize(ev.total)}`;
+  else if (sub && ev.done > 0) sub.textContent = fmtSize(ev.done);
+}
+
+function waitForRestartReload(targetVer) {
+  const cleanVer = String(targetVer || "").replace(/^v/i, "");
+  const pollReload = setInterval(async () => {
+    try {
+      const hr = await fetch("/api/health", { cache: "no-store" });
+      if (hr.ok) {
+        const h = await hr.json();
+        if (h.ok && (!cleanVer || h.version === cleanVer)) {
+          clearInterval(pollReload);
+          location.reload();
+        }
+      }
+    } catch (_) {}
+  }, 900);
+  setTimeout(() => clearInterval(pollReload), 45000);
+}
+
+async function applyStagedPatch(btn) {
+  if (!IS_LOCAL) return;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "...";
+  try {
+    const res = await fetch("/api/updates/apply-staged", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Local-Token": LOCAL_TOKEN },
+      body: "{}",
+    });
+    const data = await res.json();
+    if (res.status === 409 && data.busy) {
+      document.getElementById("upd-msg").textContent = tr().upd_busy_notice || data.error;
+      setAccordionOpen("updates-card", true, false);
+      return;
+    }
+    if (res.ok && data.mode === "ui_hot_reload") {
+      location.reload();
+      return;
+    }
+    if (res.ok && data.relaunching) {
+      document.getElementById("upd-msg").textContent = `Applying ${data.tag}...`;
+      waitForRestartReload(data.version || data.tag);
+      return;
+    }
+    document.getElementById("upd-msg").textContent = data.message || data.error || "Done";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
 }
 
 async function applyPcVersion(tag, btn) {
   const old = btn.textContent;
   btn.disabled = true;
   btn.textContent = "...";
+  manualProgressHidden = false;
+  showEl("upd-prog-box", true);
+  document.getElementById("upd-prog-lbl").textContent = `Downloading ${tag}...`;
+  document.getElementById("upd-prog-stat").textContent = "0%";
+  document.getElementById("upd-prog-fill").style.width = "6%";
+  document.getElementById("upd-prog-sub").textContent = "";
   try {
     const res = await fetch("/api/updates/apply", {
       method: "POST",
@@ -1786,26 +1990,23 @@ async function applyPcVersion(tag, btn) {
       body: JSON.stringify({ tag }),
     });
     const data = await res.json();
-    document.getElementById("upd-msg").textContent = data.swapping
+    showEl("upd-prog-box", false);
+    if (res.ok && data.mode === "ui_hot_reload") {
+      location.reload();
+      return;
+    }
+    const restarting = Boolean(data.swapping || data.relaunching);
+    document.getElementById("upd-msg").textContent = restarting
       ? `Switching to ${tag}... restarting WirelessUP`
       : (data.message || data.error || "Done");
-    if (data.swapping) {
-      const targetVer = String(tag || "").replace(/^v/i, "");
-      const pollReload = setInterval(async () => {
-        try {
-          const hr = await fetch("/api/health", { cache: "no-store" });
-          if (hr.ok) {
-            const h = await hr.json();
-            if (h.ok && (!targetVer || h.version === targetVer)) {
-              clearInterval(pollReload);
-              location.reload();
-            }
-          }
-        } catch (_) {}
-      }, 1000);
-      setTimeout(() => clearInterval(pollReload), 45000);
+    if (restarting) {
+      waitForRestartReload(data.version || tag);
     }
-  } finally { btn.disabled = false; btn.textContent = old; }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+    showEl("upd-prog-box", false);
+  }
 }
 
 async function stayOnCurrent(tag) {
@@ -1896,6 +2097,10 @@ function renderDevices(data) {
     </li>`).join("");
   }
   updateConnSummary();
+  if (!sidebarScrollLockedOnce) {
+    sidebarScrollLockedOnce = true;
+    resetSidebarScroll();
+  }
 }
 
 async function approveDevice(reqId) {
@@ -2120,6 +2325,13 @@ function connectSSE() {
   es.addEventListener("config_changed", () => { refreshInfo(); loadDir(""); });
   es.addEventListener("files_changed", () => loadDir(currentPath));
   es.addEventListener("update_status", (e) => { try { if (IS_LOCAL) renderUpdates(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener("patch_progress", (e) => { try { if (IS_LOCAL) updateManualProgress(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener("patch_applied", (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d && d.mode === "ui_hot_reload") location.reload();
+    } catch (_) {}
+  });
   es.addEventListener("devices_changed", (e) => { try { if (IS_LOCAL) renderDevices(JSON.parse(e.data)); } catch (_) {} });
   es.addEventListener("history", (e) => { try { if (IS_LOCAL) renderHistory(JSON.parse(e.data).items || []); } catch (_) {} });
   es.addEventListener("phone_notif", (e) => { try { if (IS_LOCAL) renderPhoneNotifs(JSON.parse(e.data).items || []); } catch (_) {} });
@@ -2474,16 +2686,15 @@ async function uploadParallelChunked(file) {
 // Help Center (?) & Data-Driven Interactive Spotlight Walkthrough (2 Tracks)
 // =========================================================================
 const TOUR_STEPS = [
-  // Concise Auto-Tour: First Install (5-6 core steps)
+  // Concise Auto-Tour: First Install (strictly 5 core steps on PC)
   { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "right", tourType: "onboarding" },
   { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "onboarding" },
   { targetSelector: "#phone-upload-card", titleKey: "t_up_t", descKey: "t_up_d", preferredPlacement: "bottom", tourType: "onboarding" },
   { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "onboarding" },
-  { targetSelector: "#laptop-dir-card", titleKey: "t_dir_t", descKey: "t_dir_d", preferredPlacement: "right", tourType: "onboarding" },
   { targetSelector: "#updates-card", titleKey: "t_upd_t", descKey: "t_upd_d", preferredPlacement: "right", tourType: "onboarding" },
   { targetSelector: "#help-btn", titleKey: "t_help_t", descKey: "t_help_d", preferredPlacement: "bottom", tourType: "onboarding" },
 
-  // Concise Auto-Tour: Major Update v6.0.0 (5 core steps)
+  // Concise Auto-Tour: Major Update v7.0.0 (strictly 5 core steps)
   { targetSelector: "#devices-card", titleKey: "t_dev_t", descKey: "t_dev_d", preferredPlacement: "right", tourType: "major_update" },
   { targetSelector: "#laptop-push-card", titleKey: "t_push_t", descKey: "t_push_d", preferredPlacement: "bottom", tourType: "major_update" },
   { targetSelector: "#clipboard-card", titleKey: "t_clip_t", descKey: "t_clip_d", preferredPlacement: "top", tourType: "major_update" },
@@ -2588,7 +2799,7 @@ function maybeAutoStartTour() {
 }
 
 function markTourCompleted() {
-  const curVer = (serverInfo && serverInfo.version) || "6.0.0";
+  const curVer = (serverInfo && serverInfo.version) || "7.0.0";
   const curMajor = parseMajorNumber(curVer);
   const curTag = "v" + String(curVer).replace(/^v/i, "");
   if (serverInfo) {
@@ -2889,24 +3100,32 @@ function positionTourStep() {
   if (!el) { showTourStep(tourIndex + 1, 1); return; }
 
   const card = document.getElementById("tour-card");
-  const pw = card.offsetWidth || 324;
+  const pw = card.offsetWidth || 326;
   const ph = card.offsetHeight || 168;
   const geo = computeTourGeometry(el.getBoundingClientRect(), pw, ph, step.preferredPlacement);
 
   card.style.left = Math.round(geo.cardX) + "px";
   card.style.top = Math.round(geo.cardY) + "px";
 
-  const setRect = (id, x, y, w, h) => {
-    const node = document.getElementById(id);
-    if (!node) return;
-    node.setAttribute("x", String(x));
-    node.setAttribute("y", String(y));
-    node.setAttribute("width", String(Math.max(0, w)));
-    node.setAttribute("height", String(Math.max(0, h)));
-  };
-  setRect("tour-cutout-rect", geo.S.left, geo.S.top, geo.S.width, geo.S.height);
-  setRect("tour-glow-outer", geo.S.left - 2, geo.S.top - 2, geo.S.width + 4, geo.S.height + 4);
-  setRect("tour-glow-inner", geo.S.left, geo.S.top, geo.S.width, geo.S.height);
+  // True cutout hole in blurred dark scrim via CSS clip-path evenodd (target stays 100% sharp & unblurred)
+  const scrim = document.getElementById("tour-scrim");
+  if (scrim) {
+    const x1 = Math.round(geo.S.left);
+    const y1 = Math.round(geo.S.top);
+    const x2 = Math.round(geo.S.right);
+    const y2 = Math.round(geo.S.bottom);
+    const poly = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x1}px ${y1}px, ${x1}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${y1}px, ${x1}px ${y1}px)`;
+    scrim.style.clipPath = poly;
+    scrim.style.webkitClipPath = poly;
+  }
+
+  const ring = document.getElementById("tour-ring-rect");
+  if (ring) {
+    ring.setAttribute("x", String(geo.S.left));
+    ring.setAttribute("y", String(geo.S.top));
+    ring.setAttribute("width", String(Math.max(0, geo.S.width)));
+    ring.setAttribute("height", String(Math.max(0, geo.S.height)));
+  }
 
   document.getElementById("tour-elbow").setAttribute("d", geo.elbowD);
   document.getElementById("tour-arrow-tip").setAttribute("d", geo.tipD);
