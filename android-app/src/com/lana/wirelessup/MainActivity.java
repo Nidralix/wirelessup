@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_PICK_FILES = 101;
     private static final int REQ_PICK_FOLDER = 102;
     private static final int REQ_NOTIF = 103;
+    private static final int REQ_MEDIA = 104;
 
     private static final int C_BG = Color.parseColor("#0E0E10");
     private static final int C_CARD = Color.parseColor("#16161A");
@@ -153,6 +154,11 @@ public final class MainActivity extends Activity {
         m.put("upd_cur", new String[]{"Installed", "当前版本", "설치됨", "Terpasang"});
         m.put("upd_none", new String[]{"Tap Check Updates to view stable releases", "点击检查更新查看正式版本", "업데이트 확인을 눌러 릴리스 보기", "Ketuk Cek Update untuk melihat daftar rilis"});
         m.put("upd_dl", new String[]{"Downloading APK...", "正在下载 APK...", "APK 다운로드 중...", "Mengunduh APK..."});
+        m.put("card_remote", new String[]{"PC Remote & Smart Sync", "电脑遥控与智能同步", "PC 리모컨 및 스마트 동기화", "Remote PC & Sinkronisasi Pintar"});
+        m.put("beam_shot", new String[]{"Auto-beam Phone screenshots → PC", "截屏后自动发送到电脑剪贴板", "휴대폰 스크린샷 → PC 자동 전송", "Auto-kirim screenshot HP → PC"});
+        m.put("auto_url", new String[]{"Auto-open URLs received from PC", "自动打开电脑发来的链接", "PC에서 받은 URL 자동 열기", "Otomatis buka link dari PC"});
+        m.put("mirror_otp", new String[]{"Mirror notifications & OTP → PC", "同步手机通知与验证码到电脑", "알림 및 OTP → PC 미러링", "Mirror notifikasi & kode OTP → PC"});
+        m.put("notif_access", new String[]{"Notification Access Settings", "打开通知读取权限设置", "알림 접근 권한 설정", "Buka Izin Akses Notifikasi"});
 
         int idx = 0;
         if ("zh".equals(lang)) idx = 1;
@@ -500,7 +506,64 @@ public final class MainActivity extends Activity {
         filesBox.setOrientation(LinearLayout.VERTICAL);
         filesCard.addView(filesBox);
 
-        // 6. Versions & Updates (Dual-source GitHub / Laptop LAN, Stay, Rollback)
+        // 6. PC Remote & Smart Sync (Media, Volume, Lock, Screen Off, Auto-Beam, URL Handoff, OTP Mirror)
+        LinearLayout remCard = makeCard(root, t("card_remote"));
+        LinearLayout remRow1 = new LinearLayout(this);
+        remRow1.setPadding(0, 0, 0, dp(6));
+        addRemoteBtn(remRow1, "Prev", "prev");
+        addRemoteBtn(remRow1, "Play/Pause", "play_pause");
+        addRemoteBtn(remRow1, "Next", "next");
+        remCard.addView(remRow1);
+
+        LinearLayout remRow2 = new LinearLayout(this);
+        remRow2.setPadding(0, 0, 0, dp(6));
+        addRemoteBtn(remRow2, "Vol -", "vol_down");
+        addRemoteBtn(remRow2, "Mute", "vol_mute");
+        addRemoteBtn(remRow2, "Vol +", "vol_up");
+        remCard.addView(remRow2);
+
+        LinearLayout remRow3 = new LinearLayout(this);
+        remRow3.setPadding(0, 0, 0, dp(8));
+        addRemoteBtn(remRow3, "Lock PC", "lock");
+        addRemoteBtn(remRow3, "Screen Off", "screen_off");
+        remCard.addView(remRow3);
+
+        CheckBox beamChk = new CheckBox(this);
+        beamChk.setText(t("beam_shot"));
+        beamChk.setTextColor(C_TEXT);
+        beamChk.setTextSize(13);
+        beamChk.setChecked(sp.getBoolean("auto_beam_screenshot", false));
+        beamChk.setOnCheckedChangeListener((b, chk) -> {
+            sp.edit().putBoolean("auto_beam_screenshot", chk).apply();
+            if (chk) ensureMediaPermission();
+        });
+        remCard.addView(beamChk);
+
+        CheckBox urlChk = new CheckBox(this);
+        urlChk.setText(t("auto_url"));
+        urlChk.setTextColor(C_TEXT);
+        urlChk.setTextSize(13);
+        urlChk.setChecked(sp.getBoolean("auto_open_url", false));
+        urlChk.setOnCheckedChangeListener((b, chk) -> sp.edit().putBoolean("auto_open_url", chk).apply());
+        remCard.addView(urlChk);
+
+        CheckBox mirChk = new CheckBox(this);
+        mirChk.setText(t("mirror_otp"));
+        mirChk.setTextColor(C_TEXT);
+        mirChk.setTextSize(13);
+        mirChk.setChecked(sp.getBoolean("mirror_notifs", false));
+        mirChk.setOnCheckedChangeListener((b, chk) -> sp.edit().putBoolean("mirror_notifs", chk).apply());
+        remCard.addView(mirChk);
+
+        Button notifPermBtn = makeBtn(t("notif_access"), false, v -> {
+            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) {}
+        });
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = dp(4);
+        notifPermBtn.setLayoutParams(nlp);
+        remCard.addView(notifPermBtn);
+
+        // 7. Versions & Updates (Dual-source GitHub / Laptop LAN, Stay, Rollback)
         LinearLayout updCard = makeCard(root, t("card_upd"));
         LinearLayout updRow = new LinearLayout(this);
         updRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -636,6 +699,39 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> toast(t("fail_lbl") + ": " + e.getMessage()));
             }
         });
+    }
+
+    private void addRemoteBtn(LinearLayout row, String label, String action) {
+        Button b = makeBtn(label, false, v -> sendRemoteAction(action));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.rightMargin = dp(6);
+        b.setLayoutParams(lp);
+        row.addView(b);
+    }
+
+    private void sendRemoteAction(String action) {
+        if (baseUrl.isEmpty()) { toast(t("pick_first")); return; }
+        String target = baseUrl;
+        io.execute(() -> {
+            try {
+                JSONObject j = new JSONObject();
+                j.put("action", action);
+                ParallelUploader.postJson(target + "/api/remote", j);
+            } catch (ParallelUploader.PairingRequiredException pe) {
+                runOnUiThread(() -> startPhonePairingFlow(target));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast(t("fail_lbl")));
+            }
+        });
+    }
+
+    private void ensureMediaPermission() {
+        String perm = Build.VERSION.SDK_INT >= 33
+            ? Manifest.permission.READ_MEDIA_IMAGES
+            : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{perm}, REQ_MEDIA);
+        }
     }
 
     private void showOpenAppPicker() {

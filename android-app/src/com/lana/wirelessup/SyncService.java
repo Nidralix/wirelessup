@@ -48,6 +48,7 @@ public final class SyncService extends Service {
     private volatile HttpURLConnection activeSseConn = null;
     private Thread sseThread;
     private ClipboardManager clipMgr;
+    private ScreenshotWatcher shotWatcher;
     private final ClipboardManager.OnPrimaryClipChangedListener bgClipListener = new ServiceClipListener(this);
     private final ExecutorService dlExec = Executors.newSingleThreadExecutor();
     private final ExecutorService ulExec = Executors.newSingleThreadExecutor();
@@ -78,6 +79,8 @@ public final class SyncService extends Service {
         if (clipMgr != null) {
             try { clipMgr.addPrimaryClipChangedListener(bgClipListener); } catch (Exception ignored) {}
         }
+        shotWatcher = new ScreenshotWatcher(this);
+        shotWatcher.register();
     }
 
     @Override
@@ -152,6 +155,10 @@ public final class SyncService extends Service {
         disconnectSse();
         if (clipMgr != null) {
             try { clipMgr.removePrimaryClipChangedListener(bgClipListener); } catch (Exception ignored) {}
+        }
+        if (shotWatcher != null) {
+            shotWatcher.unregister();
+            shotWatcher = null;
         }
         if (sseThread != null) sseThread.interrupt();
         dlExec.shutdownNow();
@@ -346,6 +353,17 @@ public final class SyncService extends Service {
                 if (text.isEmpty()) return;
                 if (autoRecv) {
                     ClipboardBridge.applyLaptopText(this, id, text);
+                }
+                String trimmed = text.trim();
+                boolean isSafeHttp = (trimmed.startsWith("http://") || trimmed.startsWith("https://")) && !trimmed.contains(" ");
+                if (isSafeHttp && sp.getBoolean("auto_open_url", false)) {
+                    if (MainActivity.isForeground() || android.provider.Settings.canDrawOverlays(this)) {
+                        try {
+                            Intent viewUrl = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
+                            viewUrl.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(viewUrl);
+                        } catch (Exception ignored) {}
+                    }
                 }
                 String preview = text.length() > 90 ? text.substring(0, 90) + "..." : text;
                 notifyGeneric("Clipboard from PC", preview, null, null, text);
