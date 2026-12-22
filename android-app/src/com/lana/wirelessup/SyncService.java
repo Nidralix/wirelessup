@@ -189,7 +189,11 @@ public final class SyncService extends Service {
         String lastErr = "";
         for (Uri u : uris) {
             try {
+                final long[] lastNotif = {0L};
                 ParallelUploader.uploadUri(getApplicationContext(), targetUrl, u, (name, done, total, mbps) -> {
+                    long now = System.currentTimeMillis();
+                    if (done < total && now - lastNotif[0] < 250L) return;
+                    lastNotif[0] = now;
                     int pct = total > 0 ? (int) ((done * 100) / total) : 0;
                     Notification n = new Notification.Builder(getApplicationContext(), CH_FILES)
                         .setSmallIcon(android.R.drawable.stat_sys_upload)

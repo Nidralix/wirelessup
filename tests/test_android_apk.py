@@ -29,10 +29,11 @@ class TestAndroidApkBuild(unittest.TestCase):
             check=True,
         ).stdout
         self.assertIn("package: name='com.lana.wirelessup'", badging)
-        self.assertIn("versionCode='10'", badging)
-        self.assertIn("versionName='7.0.0'", badging)
+        self.assertIn("versionCode='11'", badging)
+        self.assertIn("versionName='7.0.1'", badging)
         self.assertIn("sdkVersion:'26'", badging)
         self.assertIn("targetSdkVersion:'34'", badging)
+        self.assertIn("android.permission.WAKE_LOCK", badging)
         self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", badging)
         self.assertIn("android.permission.SYSTEM_ALERT_WINDOW", badging)
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", badging)
@@ -47,6 +48,8 @@ class TestAndroidApkBuild(unittest.TestCase):
             self.assertIn("onUiReady", ui_txt)
             self.assertIn("#0D0F13", ui_txt)
             self.assertIn("#E5A93C", ui_txt)
+            self.assertNotIn("inset: 0", ui_txt)
+            self.assertNotIn("100dvh", ui_txt)
 
 
 if __name__ == "__main__":
