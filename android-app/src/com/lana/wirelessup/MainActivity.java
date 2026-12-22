@@ -20,8 +20,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -36,7 +41,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -44,15 +49,18 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Native Java Shell hosting the hot-patchable WebView UI on a secure virtual HTTPS origin
- * (https://appassets.wirelessup.local/) with zero-wait boot, 5s watchdog auto-rollback,
- * delayed silent background patch staging, and a native Skip-enabled manual/urgent progress overlay.
+ * (https://appassets.androidplatform.net/) via loadDataWithBaseURL, with zero-wait boot,
+ * 5s watchdog auto-rollback / software-layer fallback, delayed silent background patch staging,
+ * and a native Skip-enabled manual/urgent progress overlay.
  */
 public final class MainActivity extends Activity {
     private static final int REQ_PICK_FILES = 101;
@@ -60,8 +68,10 @@ public final class MainActivity extends Activity {
     private static final int REQ_NOTIF = 103;
     private static final int REQ_MEDIA = 104;
 
-    private static final String VIRTUAL_HOST = "appassets.wirelessup.local";
-    private static final String START_URL = "https://" + VIRTUAL_HOST + "/index.html";
+    private static final String TAG = "WirelessUP-Main";
+    private static final String VIRTUAL_HOST = "appassets.androidplatform.net";
+    private static final String BASE_ORIGIN = "https://" + VIRTUAL_HOST + "/";
+    private static final String START_URL = BASE_ORIGIN + "index.html";
     private static final long WATCHDOG_MS = 5000L;
     private static final long BG_STAGE_DELAY_MS = 2500L;
 
@@ -76,6 +86,9 @@ public final class MainActivity extends Activity {
     private SharedPreferences sp;
     private ClipboardManager clipMgr;
     private WebView webView;
+    private FrameLayout loadingOverlay;
+    private TextView loadTitleTv, loadSubTv;
+    private Button loadRetryBtn;
     private FrameLayout progressOverlay;
     private TextView progTitleTv, progSubTv;
     private ProgressBar progBar;
@@ -88,6 +101,8 @@ public final class MainActivity extends Activity {
     private volatile boolean uiReadyReceived = false;
     private volatile boolean overlaySkipped = false;
     private volatile boolean activeUploads = false;
+    private volatile boolean triedSoftwareLayer = false;
+    private volatile String lastWebError = "";
     private List<UpdateManager.ReleaseInfo> lastReleases = Collections.emptyList();
 
     private final BroadcastReceiver stateRx = new StateReceiver(this);
@@ -114,13 +129,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    static final class AppWebChromeClient extends WebChromeClient {
+        private final MainActivity host;
+        AppWebChromeClient(MainActivity host) { this.host = host; }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage cm) {
+            if (cm != null && cm.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                String msg = cm.message() + " (line " + cm.lineNumber() + ")";
+                Log.e(TAG, "JS Error: " + msg);
+                host.recordWebError(msg);
+            }
+            return super.onConsoleMessage(cm);
+        }
+    }
+
     static final class LocalOriginWebViewClient extends WebViewClient {
         private final MainActivity host;
         LocalOriginWebViewClient(MainActivity host) { this.host = host; }
 
-        @Override
-        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            Uri uri = request != null ? request.getUrl() : null;
+        private WebResourceResponse interceptUri(Uri uri) {
             if (uri == null || !VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
                 return null;
             }
@@ -128,19 +156,54 @@ public final class MainActivity extends Activity {
             if (path == null || path.isEmpty() || "/".equals(path)) path = "index.html";
             while (path.startsWith("/")) path = path.substring(1);
             if (path.contains("..") || path.contains(":")) {
-                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                return null;
             }
             String mime = guessWebMime(path);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            headers.put("Access-Control-Allow-Origin", "*");
             try {
                 File patched = AndroidPatchManager.resolveActiveFile(host, path);
                 if (patched != null && patched.isFile()) {
-                    return new WebResourceResponse(mime, "utf-8", new FileInputStream(patched));
+                    return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, new FileInputStream(patched));
                 }
                 InputStream assetStream = host.getAssets().open("ui/" + path);
-                return new WebResourceResponse(mime, "utf-8", assetStream);
+                return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, assetStream);
             } catch (Exception e) {
-                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                Log.w(TAG, "Asset intercept miss for " + path + ": " + e.getMessage());
+                return null;
             }
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            WebResourceResponse res = interceptUri(request != null ? request.getUrl() : null);
+            return res != null ? res : super.shouldInterceptRequest(view, request);
+        }
+
+        @SuppressWarnings("deprecation")
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+            WebResourceResponse res = interceptUri(url != null ? Uri.parse(url) : null);
+            return res != null ? res : super.shouldInterceptRequest(view, url);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (request != null && request.isForMainFrame() && error != null) {
+                String msg = "WebView error " + error.getErrorCode() + ": " + error.getDescription();
+                Log.e(TAG, msg);
+                host.recordWebError(msg);
+            }
+            super.onReceivedError(view, request, error);
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            Log.e(TAG, "WebView render process gone — recovering");
+            host.recordWebError("WebView renderer restarted");
+            host.runOnUiThread(host::recoverWebView);
+            return true;
         }
 
         @Override
@@ -207,17 +270,64 @@ public final class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0D0F13"));
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0D0F13"));
-        WebSettings ws = webView.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
-        ws.setAllowFileAccess(false);
-        ws.setAllowContentAccess(false);
-        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
-        webView.setWebViewClient(new LocalOriginWebViewClient(this));
-        root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        try {
+            webView = new WebView(this);
+            webView.setBackgroundColor(Color.parseColor("#0D0F13"));
+            WebSettings ws = webView.getSettings();
+            ws.setJavaScriptEnabled(true);
+            ws.setDomStorageEnabled(true);
+            ws.setAllowFileAccess(false);
+            ws.setAllowContentAccess(false);
+            ws.setBuiltInZoomControls(false);
+            ws.setDisplayZoomControls(false);
+            webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
+            webView.setWebViewClient(new LocalOriginWebViewClient(this));
+            webView.setWebChromeClient(new AppWebChromeClient(this));
+            root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        } catch (Throwable t) {
+            Log.e(TAG, "WebView initialization failed", t);
+            lastWebError = "Android System WebView unavailable: " + t.getMessage();
+            webView = null;
+        }
+
+        // Lightweight Startup / Recovery Layer (hidden immediately on onUiReady(); prevents black-screen trap!)
+        loadingOverlay = new FrameLayout(this);
+        loadingOverlay.setBackgroundColor(Color.parseColor("#0D0F13"));
+        LinearLayout loadBox = new LinearLayout(this);
+        loadBox.setOrientation(LinearLayout.VERTICAL);
+        loadBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        loadBox.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        loadTitleTv = new TextView(this);
+        loadTitleTv.setText("WirelessUP");
+        loadTitleTv.setTextColor(Color.parseColor("#F3F4F6"));
+        loadTitleTv.setTextSize(17);
+        loadTitleTv.setTypeface(null, Typeface.BOLD);
+        loadBox.addView(loadTitleTv);
+
+        loadSubTv = new TextView(this);
+        loadSubTv.setText("Starting...");
+        loadSubTv.setTextColor(Color.parseColor("#8B93A7"));
+        loadSubTv.setTextSize(12.5f);
+        loadSubTv.setGravity(Gravity.CENTER);
+        loadSubTv.setPadding(0, dp(8), 0, dp(14));
+        loadBox.addView(loadSubTv);
+
+        loadRetryBtn = new Button(this);
+        loadRetryBtn.setText("Retry");
+        loadRetryBtn.setAllCaps(false);
+        loadRetryBtn.setTextColor(Color.parseColor("#0D0F13"));
+        GradientDrawable rBg = new GradientDrawable();
+        rBg.setColor(Color.parseColor("#F3F4F6"));
+        rBg.setCornerRadius(dp(8));
+        loadRetryBtn.setBackground(rBg);
+        loadRetryBtn.setPadding(dp(18), dp(8), dp(18), dp(8));
+        loadRetryBtn.setVisibility(View.GONE);
+        loadRetryBtn.setOnClickListener(v -> recoverWebView());
+        loadBox.addView(loadRetryBtn);
+
+        loadingOverlay.addView(loadBox, new FrameLayout.LayoutParams(dp(300), -2, Gravity.CENTER));
+        root.addView(loadingOverlay, new FrameLayout.LayoutParams(-1, -1));
 
         // Native Manual / Urgent Progress Overlay (hidden on normal zero-wait launch!)
         progressOverlay = new FrameLayout(this);
@@ -281,11 +391,78 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
+    void recordWebError(String msg) {
+        if (msg != null && !msg.isEmpty()) lastWebError = msg;
+    }
+
+    private String readActiveIndexHtml() throws Exception {
+        InputStream in = null;
+        try {
+            File patched = AndroidPatchManager.resolveActiveFile(this, "index.html");
+            if (patched != null && patched.isFile()) {
+                in = new FileInputStream(patched);
+            } else {
+                in = getAssets().open("ui/index.html");
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(65536);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return bos.toString("UTF-8");
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void showStartupError(String detail) {
+        if (loadingOverlay == null) return;
+        loadTitleTv.setText("Unable to load UI");
+        loadSubTv.setText(detail != null && !detail.isEmpty() ? detail : "Please update Android System WebView or tap Retry.");
+        loadRetryBtn.setVisibility(View.VISIBLE);
+        loadingOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private void recoverWebView() {
+        if (isFinishing()) return;
+        if (webView == null) {
+            buildShellViews();
+        } else {
+            triedSoftwareLayer = true;
+            webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+        loadWebUiWithWatchdog();
+    }
+
     private void loadWebUiWithWatchdog() {
         uiReadyReceived = false;
         mainHandler.removeCallbacks(uiWatchdog);
+        if (webView == null) {
+            showStartupError(lastWebError);
+            return;
+        }
+        if (loadingOverlay != null) {
+            loadTitleTv.setText("WirelessUP");
+            loadSubTv.setText("Starting...");
+            loadRetryBtn.setVisibility(View.GONE);
+            loadingOverlay.setVisibility(View.VISIBLE);
+        }
         mainHandler.postDelayed(uiWatchdog, WATCHDOG_MS);
-        webView.loadUrl(START_URL);
+        try {
+            String html = readActiveIndexHtml();
+            // Load self-contained HTML directly from memory under secure virtual HTTPS origin:
+            // zero DNS/mDNS lookup, zero network hang, zero file:// exposure, instant <20ms render!
+            webView.loadDataWithBaseURL(BASE_ORIGIN, html, "text/html", "UTF-8", START_URL);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to read UI bundle", e);
+            recordWebError("Failed to read UI asset: " + e.getMessage());
+            AndroidPatchManager.PatchState st = AndroidPatchManager.getActiveState(this);
+            if (!st.activeTag.isEmpty()) {
+                AndroidPatchManager.markBrokenAndFallback(this, st.activeTag, "Asset read failure: " + e.getMessage());
+                loadWebUiWithWatchdog();
+            } else {
+                showStartupError(lastWebError);
+            }
+        }
     }
 
     private void onWatchdogTimeout() {
@@ -295,13 +472,25 @@ public final class MainActivity extends Activity {
             AndroidPatchManager.markBrokenAndFallback(this, st.activeTag, "5s onUiReady watchdog timeout");
             toast("Update rollback applied automatically");
             loadWebUiWithWatchdog();
+            return;
         }
+        if (!triedSoftwareLayer && webView != null) {
+            triedSoftwareLayer = true;
+            Log.w(TAG, "WebView UI timeout — retrying with software rendering layer");
+            webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            loadWebUiWithWatchdog();
+            return;
+        }
+        showStartupError(lastWebError.isEmpty()
+            ? "WebView did not respond in 5s. Tap Retry or update Android System WebView."
+            : lastWebError);
     }
 
     void handleUiReady() {
         if (uiReadyReceived) return;
         uiReadyReceived = true;
         mainHandler.removeCallbacks(uiWatchdog);
+        if (loadingOverlay != null) loadingOverlay.setVisibility(View.GONE);
         AndroidPatchManager.confirmBootHealthy(this);
         pushStateToWeb();
         scanLaptops();

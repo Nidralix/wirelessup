@@ -4,7 +4,7 @@ import android.webkit.JavascriptInterface;
 
 /**
  * Clean @JavascriptInterface bridge exposing 100% of native Android capabilities
- * to the hot-patchable WebView UI bundle on https://appassets.wirelessup.local/.
+ * to the hot-patchable WebView UI bundle on https://appassets.androidplatform.net/.
  */
 public final class AndroidBridge {
     private final MainActivity host;
