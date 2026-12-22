@@ -226,6 +226,36 @@ class TestTransferCore(unittest.TestCase):
         self.assertEqual(added[0]["batch"], "Batch_0805")
         self.assertEqual(added[1]["batch"], "Batch_0805")
 
+    def test_upload_sparse_part_file_and_accepts_memoryview_zero_copy(self):
+        mgr = transfer.ChunkedUploadManager(self.root)
+        try:
+            init = mgr.init_upload("", "sparse_fast.bin", 200_000, 1700000009, chunk_size=100_000)
+            uid = init["upload_id"]
+            part_file = self.root / transfer.TMP_DIR_NAME / f"{uid}.part"
+            self.assertTrue(part_file.is_file())
+
+            buf1 = bytearray(b"B" * 100_000)
+            buf0 = bytearray(b"A" * 100_000)
+            # Out-of-order write using memoryview without bytes() copy
+            mgr.write_chunk(uid, 1, 100_000, memoryview(buf1))
+            mgr.write_chunk(uid, 0, 0, memoryview(buf0))
+            done = mgr.complete_upload(uid)
+            out = (self.root / done["saved"]).read_bytes()
+            self.assertEqual(len(out), 200_000)
+            self.assertEqual(out[:10], b"A" * 10)
+            self.assertEqual(out[100_000:100_010], b"B" * 10)
+        finally:
+            mgr.close_all()
+
+    def test_pack_paths_to_zip_uses_zip_stored_for_lan_speed(self):
+        import zipfile
+        big_txt = self.external / "notes.txt"
+        big_txt.write_bytes(b"ABCD" * 5000)
+        zp = transfer.pack_paths_to_zip([big_txt], self.root, name_hint="lanpack")
+        with zipfile.ZipFile(zp, "r") as zf:
+            info = zf.getinfo("notes.txt")
+            self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+
 
 if __name__ == "__main__":
     unittest.main()

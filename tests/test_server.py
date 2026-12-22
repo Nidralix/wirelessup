@@ -587,10 +587,10 @@ class TestWirelessUPServer(unittest.TestCase):
             # Fresh install config -> auto_tour == "onboarding"
             conn.request("GET", "/api/info")
             info1 = json.loads(conn.getresponse().read())
-            self.assertEqual(info1["version"], "7.0.0")
+            self.assertEqual(info1["version"], "7.0.1")
             self.assertEqual(info1["auto_tour"], "onboarding")
             self.assertEqual(info1["last_tour_major_version"], 0)
-            self.assertEqual(info1["release_type"], "major")
+            self.assertEqual(info1["release_type"], "small")
 
             # Complete / skip tour -> persisted, anti-loop returns "none"
             conn.request(
@@ -626,16 +626,16 @@ class TestWirelessUPServer(unittest.TestCase):
         patches_dir = Path(self.tmp.name) / "patches"
         pm = patcher.PatchManager(patches_dir=patches_dir, shell_major=7)
 
-        # Build a valid UI-only v7.0.1 patch zip
-        ui_bytes = b"<!DOCTYPE html><html><body>PATCHED-UI-701</body></html>"
+        # Build a valid UI-only v7.0.2 patch zip
+        ui_bytes = b"<!DOCTYPE html><html><body>PATCHED-UI-702</body></html>"
         import hashlib
         ui_hash = hashlib.sha256(ui_bytes).hexdigest()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("manifest.json", json.dumps({
                 "platform": "pc",
-                "version": "7.0.1",
-                "tag": "v7.0.1",
+                "version": "7.0.2",
+                "tag": "v7.0.2",
                 "release_type": "small",
                 "urgent": False,
                 "min_shell_major": 7,
@@ -643,14 +643,14 @@ class TestWirelessUPServer(unittest.TestCase):
             }))
             zf.writestr("ui.html", ui_bytes)
         zip_raw = buf.getvalue()
-        pm.stage_patch_bytes("v7.0.1", zip_raw)
+        pm.stage_patch_bytes("v7.0.2", zip_raw)
 
-        # Pre-seed tour completed on v7.0.0 so Small Update v7.0.1 MUST stay silent (auto_tour == "none")
+        # Pre-seed tour completed on v7.0.0 so Small Update v7.0.2 MUST stay silent (auto_tour == "none")
         cfg_file = Path(self.tmp.name) / "hotpatch_cfg.json"
         cfg_file.write_text(json.dumps({
             "receive_dir": str(self.root),
             "share_dir": str(self.root),
-            "last_seen_version": "7.0.0",
+            "last_seen_version": "7.0.1",
             "last_tour_major_version": 7,
             "last_tour_tag": "v7.0.0",
         }), encoding="utf-8")
@@ -668,10 +668,10 @@ class TestWirelessUPServer(unittest.TestCase):
         try:
             conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
 
-            # 1) /api/updates reports staged_patch_tag == v7.0.1
+            # 1) /api/updates reports staged_patch_tag == v7.0.2
             conn.request("GET", "/api/updates")
             up_st = json.loads(conn.getresponse().read())
-            self.assertEqual(up_st["staged_patch_tag"], "v7.0.1")
+            self.assertEqual(up_st["staged_patch_tag"], "v7.0.2")
             self.assertEqual(up_st["shell_major"], 7)
 
             # 2) Busy guard: active pairing request -> 409 Conflict
@@ -700,16 +700,16 @@ class TestWirelessUPServer(unittest.TestCase):
             self.assertEqual(r_ok.status, 200)
             self.assertTrue(body_ok["ok"])
             self.assertEqual(body_ok["mode"], "ui_hot_reload")
-            self.assertEqual(body_ok["tag"], "v7.0.1")
+            self.assertEqual(body_ok["tag"], "v7.0.2")
 
             # 4) Root "/" immediately serves patched UI, and Small Update tour stays silent!
             conn.request("GET", "/")
             r_ui = conn.getresponse()
-            self.assertIn("PATCHED-UI-701", r_ui.read().decode("utf-8"))
+            self.assertIn("PATCHED-UI-702", r_ui.read().decode("utf-8"))
 
             conn.request("GET", "/api/info")
             info = json.loads(conn.getresponse().read())
-            self.assertEqual(info["version"], "7.0.1")
+            self.assertEqual(info["version"], "7.0.2")
             self.assertEqual(info["release_type"], "small")
             self.assertEqual(info["auto_tour"], "none")
             conn.close()

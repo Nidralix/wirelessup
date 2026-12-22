@@ -33,6 +33,7 @@ import usb_bridge
 import win_native
 from transfer import (
     DEFAULT_CHUNK_SIZE,
+    SOCKET_BUF_SIZE,
     STREAM_BUF_SIZE,
     TMP_DIR_NAME,
     ChunkedUploadManager,
@@ -73,8 +74,8 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
-VERSION = "7.0.0"
-RELEASE_TYPE = "major"
+VERSION = "7.0.1"
+RELEASE_TYPE = "small"
 SHELL_MAJOR = patcher.SHELL_MAJOR
 WATERMARK = "-Lana Auburnwood"
 PWA_ICON_SVG = (
@@ -459,7 +460,7 @@ class FastThreadingHTTPServer(ThreadingHTTPServer):
             pass
         for opt in (socket.SO_RCVBUF, socket.SO_SNDBUF):
             try:
-                conn.setsockopt(socket.SOL_SOCKET, opt, STREAM_BUF_SIZE)
+                conn.setsockopt(socket.SOL_SOCKET, opt, SOCKET_BUF_SIZE)
             except OSError:
                 pass
         return conn, addr
@@ -520,7 +521,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
 
-    def _read_exact(self, length: int) -> bytes:
+    def _read_exact_mv(self, length: int) -> memoryview:
         buf = bytearray(length)
         mv = memoryview(buf)
         got = 0
@@ -529,7 +530,10 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             if not n:
                 break
             got += n
-        return bytes(mv[:got])
+        return mv[:got]
+
+    def _read_exact(self, length: int) -> bytes:
+        return bytes(self._read_exact_mv(length))
 
     def do_HEAD(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -1605,7 +1609,7 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         buf = bytearray(min(STREAM_BUF_SIZE, length))
         mv = memoryview(buf)
         try:
-            with open(target, "rb", buffering=0) as f:
+            with open(target, "rb", buffering=SOCKET_BUF_SIZE) as f:
                 f.seek(start)
                 left = length
                 while left > 0:
@@ -1675,12 +1679,12 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
             self._json_error(413, "Chunk too large", close=True)
             return
 
-        data = self._read_exact(length)
-        if len(data) != length:
+        data_mv = self._read_exact_mv(length)
+        if len(data_mv) != length:
             self._json_error(400, "Truncated chunk body", close=True)
             return
         try:
-            res = self.state.uploads.write_chunk(upload_id, index, offset, data)
+            res = self.state.uploads.write_chunk(upload_id, index, offset, data_mv)
         except (ValueError, OSError) as e:
             self._json_error(400, str(e))
             return
@@ -2320,6 +2324,7 @@ def start_server():
         server.shutdown()
         server.server_close()
     finally:
+        state.uploads.close_all()
         usb_mon.stop()
         clip_mon.stop()
         disc.stop()

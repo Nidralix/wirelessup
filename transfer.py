@@ -15,9 +15,38 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-STREAM_BUF_SIZE = 4 * 1024 * 1024      # 4 MB zero-alloc streaming buffer
+STREAM_BUF_SIZE = 1024 * 1024          # 1 MB overlapped disk/socket streaming chunk (L3-cache sweet spot)
+SOCKET_BUF_SIZE = 2 * 1024 * 1024      # 2 MB TCP socket buffer
 DEFAULT_CHUNK_SIZE = 8 * 1024 * 1024   # 8 MB per parallel upload chunk
 TMP_DIR_NAME = ".wirelessup_tmp"
+_FSCTL_SET_SPARSE = 0x000900C4
+
+
+def _set_ntfs_sparse(fh, enable: bool = True) -> bool:
+    """Toggle NTFS sparse attribute on Windows so out-of-order chunk writes never stall on zero-fill."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(fh.fileno())
+        flag = ctypes.c_ubyte(1 if enable else 0)
+        returned = ctypes.c_ulong(0)
+        return bool(
+            ctypes.windll.kernel32.DeviceIoControl(
+                handle,
+                _FSCTL_SET_SPARSE,
+                ctypes.byref(flag),
+                1,
+                None,
+                0,
+                ctypes.byref(returned),
+                None,
+            )
+        )
+    except Exception:
+        return False
 
 
 def safe_resolve(root_dir: Path, rel_path: str) -> Path | None:
@@ -246,6 +275,25 @@ class ChunkedUploadManager:
         self.tmp_dir = self.root_dir / TMP_DIR_NAME
         self._guard = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
+        self._sessions: dict[str, dict] = {}
+
+    def close_all(self) -> None:
+        with self._guard:
+            sessions = list(self._sessions.values())
+            self._sessions.clear()
+        for s in sessions:
+            fh = s.get("fh")
+            if fh is not None:
+                try:
+                    fh.close()
+                except OSError:
+                    pass
+
+    def __del__(self) -> None:
+        try:
+            self.close_all()
+        except Exception:
+            pass
 
     def _lock_for(self, upload_id: str) -> threading.Lock:
         with self._guard:
@@ -260,6 +308,32 @@ class ChunkedUploadManager:
 
     def _part_path(self, upload_id: str) -> Path:
         return self.tmp_dir / f"{upload_id}.part"
+
+    def _flush_meta(self, meta_file: Path, meta: dict) -> None:
+        disk_meta = dict(meta)
+        disk_meta["received"] = sorted(meta["received"])
+        tmp_meta = meta_file.with_suffix(".json.tmp")
+        tmp_meta.write_text(json.dumps(disk_meta), encoding="utf-8")
+        os.replace(tmp_meta, meta_file)
+
+    def _load_session(self, upload_id: str) -> dict:
+        sess = self._sessions.get(upload_id)
+        if sess is not None:
+            return sess
+        meta_file = self._meta_path(upload_id)
+        part_file = self._part_path(upload_id)
+        if not meta_file.is_file() or not part_file.is_file():
+            raise ValueError("Upload session not found")
+        raw = json.loads(meta_file.read_text(encoding="utf-8"))
+        raw["received"] = set(raw.get("received", []))
+        sess = {
+            "meta": raw,
+            "fh": None,
+            "dirty_chunks": 0,
+            "last_flush": time.monotonic(),
+        }
+        self._sessions[upload_id] = sess
+        return sess
 
     def init_upload(
         self,
@@ -290,8 +364,9 @@ class ChunkedUploadManager:
         with self._lock_for(upload_id):
             meta_file = self._meta_path(upload_id)
             part_file = self._part_path(upload_id)
-            if meta_file.is_file() and part_file.is_file():
-                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            sess = self._sessions.get(upload_id)
+            if sess is not None and part_file.is_file():
+                meta = sess["meta"]
                 if (
                     meta.get("size") == size
                     and meta.get("chunk_size") == chunk_size
@@ -302,10 +377,44 @@ class ChunkedUploadManager:
                         "upload_id": upload_id,
                         "chunk_size": chunk_size,
                         "total_chunks": total_chunks,
-                        "received": sorted(meta.get("received", [])),
+                        "received": sorted(meta["received"]),
+                    }
+            if meta_file.is_file() and part_file.is_file():
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                if (
+                    meta.get("size") == size
+                    and meta.get("chunk_size") == chunk_size
+                    and meta.get("filename") == clean_name
+                    and meta.get("rel_path") == rel_norm
+                ):
+                    with open(part_file, "r+b") as pf:
+                        _set_ntfs_sparse(pf, True)
+                    rec = set(meta.get("received", []))
+                    meta["received"] = rec
+                    self._sessions[upload_id] = {
+                        "meta": meta,
+                        "fh": None,
+                        "dirty_chunks": 0,
+                        "last_flush": time.monotonic(),
+                    }
+                    return {
+                        "upload_id": upload_id,
+                        "chunk_size": chunk_size,
+                        "total_chunks": total_chunks,
+                        "received": sorted(rec),
                     }
 
-            part_file.write_bytes(b"")
+            if sess is not None and sess.get("fh") is not None:
+                try:
+                    sess["fh"].close()
+                except OSError:
+                    pass
+                sess["fh"] = None
+
+            # Mark .part sparse on NTFS (<1ms init; avoids CPython _chsize_s zero-fill and out-of-order gap stalls)
+            with open(part_file, "wb") as pf:
+                _set_ntfs_sparse(pf, True)
+
             meta = {
                 "upload_id": upload_id,
                 "rel_path": rel_norm,
@@ -313,9 +422,15 @@ class ChunkedUploadManager:
                 "size": size,
                 "chunk_size": chunk_size,
                 "total_chunks": total_chunks,
-                "received": [],
+                "received": set(),
             }
-            meta_file.write_text(json.dumps(meta), encoding="utf-8")
+            self._sessions[upload_id] = {
+                "meta": meta,
+                "fh": None,
+                "dirty_chunks": 0,
+                "last_flush": time.monotonic(),
+            }
+            self._flush_meta(meta_file, meta)
             return {
                 "upload_id": upload_id,
                 "chunk_size": chunk_size,
@@ -323,18 +438,14 @@ class ChunkedUploadManager:
                 "received": [],
             }
 
-    def write_chunk(self, upload_id: str, index: int, offset: int, data: bytes) -> dict:
+    def write_chunk(self, upload_id: str, index: int, offset: int, data: bytes | bytearray | memoryview) -> dict:
         if not upload_id.isalnum() or len(upload_id) != 16:
             raise ValueError("Invalid upload_id")
 
-        # ponytail: per-upload lock wraps only the SSD seek+write (~5ms); socket reads run fully parallel.
+        # Per-upload lock wraps only the SSD seek+write (~1-3ms) on a persistent handle; socket reads run fully parallel.
         with self._lock_for(upload_id):
-            meta_file = self._meta_path(upload_id)
-            part_file = self._part_path(upload_id)
-            if not meta_file.is_file() or not part_file.is_file():
-                raise ValueError("Upload session not found")
-
-            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            sess = self._load_session(upload_id)
+            meta = sess["meta"]
             total_chunks = meta["total_chunks"]
             chunk_size = meta["chunk_size"]
             total_size = meta["size"]
@@ -349,14 +460,25 @@ class ChunkedUploadManager:
                     f"got offset={offset} len={len(data)}"
                 )
 
-            with open(part_file, "r+b") as f:
-                f.seek(offset)
-                f.write(data)
+            fh = sess.get("fh")
+            if fh is None or fh.closed:
+                fh = open(self._part_path(upload_id), "r+b", buffering=0)
+                sess["fh"] = fh
+            fh.seek(offset)
+            fh.write(data)
 
-            received = set(meta["received"])
+            received = meta["received"]
             received.add(index)
-            meta["received"] = sorted(received)
-            meta_file.write_text(json.dumps(meta), encoding="utf-8")
+            sess["dirty_chunks"] += 1
+            now = time.monotonic()
+            if (
+                sess["dirty_chunks"] >= 4
+                or len(received) == total_chunks
+                or (now - sess["last_flush"]) >= 1.0
+            ):
+                self._flush_meta(self._meta_path(upload_id), meta)
+                sess["dirty_chunks"] = 0
+                sess["last_flush"] = now
             return {"ok": True, "index": index, "received_count": len(received)}
 
     def complete_upload(self, upload_id: str) -> dict:
@@ -364,20 +486,25 @@ class ChunkedUploadManager:
             raise ValueError("Invalid upload_id")
 
         with self._lock_for(upload_id):
+            sess = self._load_session(upload_id)
+            meta = sess["meta"]
             meta_file = self._meta_path(upload_id)
             part_file = self._part_path(upload_id)
-            if not meta_file.is_file() or not part_file.is_file():
-                raise ValueError("Upload session not found")
-
-            meta = json.loads(meta_file.read_text(encoding="utf-8"))
             total_chunks = meta["total_chunks"]
             expected_size = meta["size"]
-            received = set(meta["received"])
+            received = meta["received"]
 
             if len(received) != total_chunks:
                 raise ValueError(
                     f"Incomplete upload: {len(received)}/{total_chunks} chunks received"
                 )
+            fh = sess.get("fh")
+            if fh is not None:
+                try:
+                    fh.close()
+                finally:
+                    sess["fh"] = None
+
             actual_size = part_file.stat().st_size
             if actual_size != expected_size:
                 raise ValueError(
@@ -391,6 +518,7 @@ class ChunkedUploadManager:
             dest = unique_dest_path(target_dir, meta["filename"])
             os.replace(part_file, dest)
             meta_file.unlink(missing_ok=True)
+            self._sessions.pop(upload_id, None)
 
         with self._guard:
             self._locks.pop(upload_id, None)
@@ -526,21 +654,18 @@ def pack_paths_to_zip(paths: list[Path], dest_dir: Path, name_hint: str = "Wirel
     safe_base = "".join(c if c not in '\\/:*?"<>|' else "_" for c in base_name).strip() or "pack"
     out_zip = unique_dest_path(dest_dir, f"{safe_base}.zip")
 
-    # ponytail: ZIP_STORED for already-compressed media/archives avoids wasting CPU on GB videos.
-    stored_exts = {".mp4", ".mkv", ".mov", ".jpg", ".jpeg", ".png", ".webp", ".zip", ".7z", ".rar", ".mp3", ".m4a"}
-    with zipfile.ZipFile(out_zip, "w", allowZip64=True) as zf:
+    # ponytail: ZIP_STORED avoids single-threaded Python CPU deflate bottlenecks on LAN transfers.
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
         for src in valid:
             if src.is_file():
-                comp = zipfile.ZIP_STORED if src.suffix.lower() in stored_exts else zipfile.ZIP_DEFLATED
-                zf.write(src, arcname=src.name, compress_type=comp)
+                zf.write(src, arcname=src.name)
             elif src.is_dir():
                 for root_s, _, files in os.walk(src):
                     root_p = Path(root_s)
                     for fname in files:
                         fp = root_p / fname
                         rel = fp.relative_to(src.parent).as_posix()
-                        comp = zipfile.ZIP_STORED if fp.suffix.lower() in stored_exts else zipfile.ZIP_DEFLATED
-                        zf.write(fp, arcname=rel, compress_type=comp)
+                        zf.write(fp, arcname=rel)
     return out_zip
 
 

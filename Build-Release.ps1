@@ -1,6 +1,6 @@
 param(
-    [string]$Version = "7.0.0",
-    [string]$ReleaseType = "major",
+    [string]$Version = "7.0.1",
+    [string]$ReleaseType = "small",
     [switch]$Urgent = $false,
     [string]$OutDir = ""
 )

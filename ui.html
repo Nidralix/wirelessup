@@ -677,7 +677,7 @@ body {
   <div class="topbar-in">
     <div class="top-left">
       <div class="brand">WirelessUP</div>
-      <span class="ver-pill" id="top-ver">v7.0.0</span>
+      <span class="ver-pill" id="top-ver">v7.0.1</span>
       <div class="status" id="conn-pill"><span class="dot"></span><span id="conn-text">Connecting</span></div>
     </div>
     <div class="top-right">
@@ -807,7 +807,7 @@ body {
           <div class="acc-title-wrap">
             <div class="acc-title-line">
               <span class="panel-title" data-i18n="upd_lbl">Versions &amp; Updates</span>
-              <span class="cnt-badge" id="upd-cur-lbl">v7.0.0</span>
+              <span class="cnt-badge" id="upd-cur-lbl">v7.0.1</span>
             </div>
           </div>
         </div>
@@ -1010,7 +1010,7 @@ body {
     <div class="modal-head">
       <div style="display:flex;align-items:center;gap:8px">
         <span class="panel-title" data-i18n="help_title">Help Center</span>
-        <span class="badge" id="help-ver-badge">v7.0.0</span>
+        <span class="badge" id="help-ver-badge">v7.0.1</span>
       </div>
       <button class="btn btn-sm" onclick="closeHelpModal()" data-i18n="close">Close</button>
     </div>
@@ -2799,7 +2799,7 @@ function maybeAutoStartTour() {
 }
 
 function markTourCompleted() {
-  const curVer = (serverInfo && serverInfo.version) || "7.0.0";
+  const curVer = (serverInfo && serverInfo.version) || "7.0.1";
   const curMajor = parseMajorNumber(curVer);
   const curTag = "v" + String(curVer).replace(/^v/i, "");
   if (serverInfo) {
