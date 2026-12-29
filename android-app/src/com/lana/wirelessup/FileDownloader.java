@@ -31,12 +31,33 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class FileDownloader {
-    private static final long PARALLEL_THRESHOLD = 16L * 1024L * 1024L; // >= 16 MB uses 4-stream HTTP Range
-    private static final long RANGE_SEGMENT = 4L * 1024L * 1024L;       // 4 MB per range request (reuses keep-alive)
-    private static final int DOWNLOAD_WORKERS = 4;
+    private static final long PARALLEL_THRESHOLD = 16L * 1024L * 1024L; // >= 16 MB uses parallel HTTP Range
+    private static final long HIGH_WORKER_BYTES = 64L * 1024L * 1024L;  // >= 64 MB scales to 6 streams
+    private static final long TAIL_SEGMENT = 1024L * 1024L;             // 1 MB tail segments (last 10%)
     private static final int WRITE_BUF_SIZE = 1024 * 1024;              // 1 MB buffer slashes Android FUSE syscalls
     private static final int READ_BUF_SIZE = 256 * 1024;
     private static final int MAX_RETRIES = 3;
+
+    private static List<long[]> buildAdaptiveSegments(long total) {
+        long baseSeg;
+        if (total < 32L * 1024L * 1024L) {
+            baseSeg = 2L * 1024L * 1024L;
+        } else if (total < 256L * 1024L * 1024L) {
+            baseSeg = 4L * 1024L * 1024L;
+        } else {
+            baseSeg = 8L * 1024L * 1024L;
+        }
+        long tailThreshold = total - (total / 10L);
+        List<long[]> segs = new ArrayList<>();
+        long pos = 0L;
+        while (pos < total) {
+            long sz = pos >= tailThreshold ? TAIL_SEGMENT : baseSeg;
+            long end = Math.min(total - 1L, pos + sz - 1L);
+            segs.add(new long[]{pos, end});
+            pos = end + 1L;
+        }
+        return segs;
+    }
 
     public interface ProgressCb {
         void onProgress(long done, long total, double mbps);
@@ -115,7 +136,12 @@ public final class FileDownloader {
 
                 boolean parallelDone = false;
                 if (probe != null && probe.acceptRanges && probe.length >= PARALLEL_THRESHOLD) {
-                    parallelDone = tryParallelRangeDownload(cr, destUri, legacyFile, fullUrl, devTok, probe.length, cb);
+                    try {
+                        parallelDone = tryParallelRangeDownload(cr, destUri, legacyFile, fullUrl, devTok, probe.length, cb);
+                    } catch (Exception parallelErr) {
+                        // Safe OEM FUSE fallback: retry sequentially with 1 MB BufferedOutputStream
+                        parallelDone = false;
+                    }
                 }
                 if (!parallelDone) {
                     downloadSingleBuffered(cr, destUri, legacyFile, fullUrl, devTok, cb);
@@ -190,8 +216,9 @@ public final class FileDownloader {
                 return false;
             }
 
-            int segCount = (int) ((total + RANGE_SEGMENT - 1L) / RANGE_SEGMENT);
-            int workers = Math.min(DOWNLOAD_WORKERS, Math.max(1, segCount));
+            List<long[]> segments = buildAdaptiveSegments(total);
+            int desiredWorkers = total >= HIGH_WORKER_BYTES ? 6 : 4;
+            int workers = Math.min(desiredWorkers, Math.max(1, segments.size()));
             ExecutorService pool = Executors.newFixedThreadPool(workers);
             AtomicInteger cursor = new AtomicInteger(0);
             AtomicLong doneBytes = new AtomicLong(0);
@@ -205,12 +232,11 @@ public final class FileDownloader {
                         byte[] writeBuf = new byte[WRITE_BUF_SIZE];
                         byte[] netBuf = new byte[READ_BUF_SIZE];
                         while (true) {
-                            int seg = cursor.getAndIncrement();
-                            if (seg >= segCount) break;
-                            long start = (long) seg * RANGE_SEGMENT;
-                            long end = Math.min(total - 1L, start + RANGE_SEGMENT - 1L);
+                            int segIdx = cursor.getAndIncrement();
+                            if (segIdx >= segments.size()) break;
+                            long[] range = segments.get(segIdx);
                             fetchRangeSegment(
-                                fullUrl, devTok, start, end, ch, writeBuf, netBuf,
+                                fullUrl, devTok, range[0], range[1], ch, writeBuf, netBuf,
                                 total, doneBytes, lastEmitMs, startedNs, cb
                             );
                         }
@@ -348,7 +374,10 @@ public final class FileDownloader {
             int code = conn.getResponseCode();
             if (code != 200) throw new IllegalStateException("HTTP " + code);
             long total = conn.getContentLengthLong();
-            OutputStream rawOut = legacyFile != null ? new FileOutputStream(legacyFile) : cr.openOutputStream(destUri, "w");
+            OutputStream rawOut = legacyFile != null ? new FileOutputStream(legacyFile, false) : cr.openOutputStream(destUri, "wt");
+            if (rawOut == null && legacyFile == null) {
+                rawOut = cr.openOutputStream(destUri, "w");
+            }
             if (rawOut == null) throw new IllegalStateException("Unable to open destination stream");
 
             byte[] buf = new byte[READ_BUF_SIZE];

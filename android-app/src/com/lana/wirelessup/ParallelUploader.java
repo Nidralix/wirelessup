@@ -29,11 +29,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class ParallelUploader {
-    private static final int CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB per chunk
     private static final int STREAM_BUF = 256 * 1024;      // 256 KB reusable per-worker streaming buffer
-    private static final int CONCURRENCY = 4;
+    private static final long HIGH_WORKER_BYTES = 64L * 1024L * 1024L;
     private static final int MAX_RETRIES = 3;
     private static volatile String deviceToken = "";
+
+    private static int chooseChunkSize(long fileSize) {
+        if (fileSize < 32L * 1024L * 1024L) return 2 * 1024 * 1024;
+        if (fileSize < 128L * 1024L * 1024L) return 4 * 1024 * 1024;
+        return 8 * 1024 * 1024;
+    }
+
+    private static int chooseWorkers(long fileSize, int pendingCount) {
+        int desired = fileSize >= HIGH_WORKER_BYTES ? 6 : 4;
+        return Math.max(1, Math.min(desired, pendingCount));
+    }
 
     public static void setDeviceToken(String tok) {
         deviceToken = tok != null ? tok.trim() : "";
@@ -97,7 +107,7 @@ public final class ParallelUploader {
             req.put("filename", filename);
             req.put("size", size);
             req.put("last_modified", 0);
-            req.put("chunk_size", CHUNK_SIZE);
+            req.put("chunk_size", chooseChunkSize(size));
 
             JSONObject init = postJson(baseUrl + "/api/upload/init", req);
             String uploadId = init.getString("upload_id");
@@ -126,7 +136,7 @@ public final class ParallelUploader {
             AtomicLong lastEmitMs = new AtomicLong(0);
             AtomicInteger cursor = new AtomicInteger(0);
             if (!pending.isEmpty()) {
-                int workers = Math.min(CONCURRENCY, pending.size());
+                int workers = chooseWorkers(size, pending.size());
                 ExecutorService pool = Executors.newFixedThreadPool(workers);
                 List<Future<?>> futures = new ArrayList<>();
                 ContentResolver cr = ctx.getContentResolver();

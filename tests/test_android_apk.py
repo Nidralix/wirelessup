@@ -39,17 +39,36 @@ class TestAndroidApkBuild(unittest.TestCase):
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", badging)
 
         import zipfile
+        zipalign = sdk / "build-tools" / "34.0.0" / "zipalign.exe"
+        za = subprocess.run(
+            [str(zipalign), "-c", "-v", "4", str(apk)],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertIn("Verification succesful", za)
+        entry_lines = [ln for ln in za.splitlines() if ln.startswith(" ")]
+        self.assertTrue(entry_lines, f"No entry lines parsed from zipalign output:\n{za}")
+        for ln in entry_lines:
+            self.assertNotIn("\\", ln, f"Windows backslash found in raw APK entry line: {ln}")
+
         with zipfile.ZipFile(apk, "r") as zf:
             names = zf.namelist()
             self.assertIn("classes.dex", names)
-            self.assertIn("assets/ui/index.html", names)
-            ui_txt = zf.read("assets/ui/index.html").decode("utf-8")
-            self.assertIn("AndroidBridge", ui_txt)
-            self.assertIn("onUiReady", ui_txt)
-            self.assertIn("#0D0F13", ui_txt)
-            self.assertIn("#E5A93C", ui_txt)
-            self.assertNotIn("inset: 0", ui_txt)
-            self.assertNotIn("100dvh", ui_txt)
+            for name in names:
+                self.assertNotIn("\\", name, f"Backslash in APK zip entry: {name}")
+                self.assertFalse(name.startswith("assets/"), f"Unexpected WebView asset bundled: {name}")
+            dex = zf.read("classes.dex")
+            for required in (b"TransferLocks", b"SpotlightTourOverlay", b"tryParallelRangeDownload"):
+                self.assertIn(required, dex, f"Missing expected symbol in classes.dex: {required!r}")
+            for forbidden in (
+                b"Landroid/webkit/WebView;",
+                b"AndroidBridge",
+                b"AndroidPatchManager",
+                b"appassets.wirelessup.local",
+                b"appassets.androidplatform.net",
+            ):
+                self.assertNotIn(forbidden, dex, f"Forbidden WebView symbol leaked into classes.dex: {forbidden!r}")
 
 
 if __name__ == "__main__":

@@ -40,14 +40,14 @@ Write-Host "[1/4] Building WirelessUP.exe ($tag)..."
     "$root\launcher.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
 
-# 2. Build & sign Android APK (with bundled assets/ui/index.html)
+# 2. Build & sign 100% Native Java Android APK
 Write-Host "[2/4] Building WirelessUP-Android.apk ($tag)..."
 & powershell -NoProfile -ExecutionPolicy Bypass -File "$root\android-app\build-apk.ps1"
 if ($LASTEXITCODE -ne 0) { throw "Android APK build failed" }
 Copy-Item -Force "$root\dist\WirelessUP-Android.apk" (Join-Path $targetDir "WirelessUP-Android.apk")
 
-# 3. Build deterministic PC & Android Hot-Patch ZIP bundles
-Write-Host "[3/4] Packaging pc-patch-$tag.zip and android-patch-$tag.zip..."
+# 3. Build deterministic PC Hot-Patch ZIP bundle
+Write-Host "[3/4] Packaging pc-patch-$tag.zip..."
 $urgentFlag = if ($Urgent) { "True" } else { "False" }
 $pyPack = @"
 import pathlib, sys
@@ -61,26 +61,17 @@ pc_res = patcher.build_pc_patch_zip(
     release_type='$ReleaseType',
     urgent=$urgentFlag,
 )
-and_res = patcher.build_android_patch_zip(
-    pathlib.Path(r'$root') / 'android-app' / 'assets' / 'ui',
-    out / 'android-patch-$tag.zip',
-    version='$cleanVer',
-    release_type='$ReleaseType',
-    urgent=$urgentFlag,
-)
 print('PC patch:', pc_res['name'], pc_res['size'], 'bytes')
-print('Android patch:', and_res['name'], and_res['size'], 'bytes')
 "@
 $pyPack | py -3 -
 if ($LASTEXITCODE -ne 0) { throw "Patch ZIP packaging failed" }
 
-# 4. Generate SHA256SUMS.txt for all 4 release assets
+# 4. Generate SHA256SUMS.txt for all 3 release assets
 Write-Host "[4/4] Computing SHA-256 checksums..."
 $assets = @(
     "WirelessUP.exe",
     "WirelessUP-Android.apk",
-    "pc-patch-$tag.zip",
-    "android-patch-$tag.zip"
+    "pc-patch-$tag.zip"
 )
 $lines = @()
 foreach ($a in $assets) {
