@@ -9,44 +9,39 @@ import os
 import queue
 import re
 import secrets
+import sys
 import threading
 import time
 import urllib.parse
 import zipfile
 from pathlib import Path
 
+try:
+    import win_native
+except Exception:
+    win_native = None
+
 STREAM_BUF_SIZE = 1024 * 1024          # 1 MB overlapped disk/socket streaming chunk (L3-cache sweet spot)
 SOCKET_BUF_SIZE = 2 * 1024 * 1024      # 2 MB TCP socket buffer
 DEFAULT_CHUNK_SIZE = 8 * 1024 * 1024   # 8 MB per parallel upload chunk
+WRITER_QUEUE_MAX = 4                   # bounded backpressure (~32 MB max RAM per upload session)
 TMP_DIR_NAME = ".wirelessup_tmp"
-_FSCTL_SET_SPARSE = 0x000900C4
 
 
 def _set_ntfs_sparse(fh, enable: bool = True) -> bool:
-    """Toggle NTFS sparse attribute on Windows so out-of-order chunk writes never stall on zero-fill."""
-    if os.name != "nt":
-        return False
-    try:
-        import ctypes
-        import msvcrt
+    """Delegate NTFS sparse toggle to 64-bit-safe win_native helper."""
+    if win_native is not None and hasattr(win_native, "set_ntfs_sparse"):
+        return bool(win_native.set_ntfs_sparse(fh, enable))
+    return False
 
-        handle = msvcrt.get_osfhandle(fh.fileno())
-        flag = ctypes.c_ubyte(1 if enable else 0)
-        returned = ctypes.c_ulong(0)
-        return bool(
-            ctypes.windll.kernel32.DeviceIoControl(
-                handle,
-                _FSCTL_SET_SPARSE,
-                ctypes.byref(flag),
-                1,
-                None,
-                0,
-                ctypes.byref(returned),
-                None,
-            )
-        )
-    except Exception:
-        return False
+
+def _map_write_error(err: OSError) -> OSError:
+    winerr = getattr(err, "winerror", None)
+    if winerr in (39, 112) or err.errno == 28:
+        return OSError(err.errno or 28, "Disk full — free space and retry")
+    if winerr == 223:
+        return OSError(err.errno or 27, "FAT32 drive max file size is 4 GB — choose an NTFS/exFAT folder")
+    return err
 
 
 def safe_resolve(root_dir: Path, rel_path: str) -> Path | None:
@@ -267,7 +262,9 @@ class ChunkedUploadManager:
     """Resumable, out-of-order parallel chunked upload manager.
 
     Stores in-flight `.part` and `.part.json` files inside `root_dir/.wirelessup_tmp`
-    so final completion is an instant O(1) same-drive `os.replace()` even for 10+ GB files.
+    and uses a per-upload dedicated async disk writer thread with bounded backpressure
+    so network ingestion and disk writes overlap cleanly. Final completion is an instant
+    O(1) same-drive `os.replace()` even for 10+ GB files.
     """
 
     def __init__(self, root_dir: Path) -> None:
@@ -277,17 +274,85 @@ class ChunkedUploadManager:
         self._locks: dict[str, threading.Lock] = {}
         self._sessions: dict[str, dict] = {}
 
+    @staticmethod
+    def _new_session_dict(meta: dict) -> dict:
+        return {
+            "meta": meta,
+            "writer_q": None,
+            "writer_thread": None,
+            "fatal_error": None,
+            "dirty_chunks": 0,
+            "last_flush": time.monotonic(),
+        }
+
+    def _ensure_writer(self, upload_id: str, sess: dict) -> queue.Queue:
+        q = sess.get("writer_q")
+        t = sess.get("writer_thread")
+        if q is not None and t is not None and t.is_alive():
+            return q
+        part_file = self._part_path(upload_id)
+        q = queue.Queue(maxsize=WRITER_QUEUE_MAX)
+        sess["writer_q"] = q
+        sess["fatal_error"] = None
+
+        def _writer_loop() -> None:
+            fh = None
+            try:
+                fh = open(part_file, "r+b", buffering=0)
+                while True:
+                    job = q.get()
+                    if job is None:
+                        break
+                    offset, payload = job
+                    fh.seek(offset)
+                    fh.write(payload)
+            except OSError as e:
+                sess["fatal_error"] = _map_write_error(e)
+                while True:
+                    try:
+                        nxt = q.get_nowait()
+                        if nxt is None:
+                            break
+                    except queue.Empty:
+                        break
+            finally:
+                if fh is not None:
+                    try:
+                        fh.close()
+                    except OSError:
+                        pass
+
+        writer_thread = threading.Thread(
+            target=_writer_loop,
+            daemon=True,
+            name=f"wup-writer-{upload_id[:6]}",
+        )
+        sess["writer_thread"] = writer_thread
+        writer_thread.start()
+        return q
+
+    @staticmethod
+    def _stop_writer(sess: dict) -> None:
+        q = sess.get("writer_q")
+        t = sess.get("writer_thread")
+        sess["writer_q"] = None
+        sess["writer_thread"] = None
+        if q is not None and t is not None and t.is_alive():
+            while t.is_alive():
+                try:
+                    q.put(None, timeout=0.2)
+                    break
+                except queue.Full:
+                    if sess.get("fatal_error") is not None:
+                        break
+            t.join(timeout=30.0)
+
     def close_all(self) -> None:
         with self._guard:
             sessions = list(self._sessions.values())
             self._sessions.clear()
         for s in sessions:
-            fh = s.get("fh")
-            if fh is not None:
-                try:
-                    fh.close()
-                except OSError:
-                    pass
+            self._stop_writer(s)
 
     def __del__(self) -> None:
         try:
@@ -326,12 +391,7 @@ class ChunkedUploadManager:
             raise ValueError("Upload session not found")
         raw = json.loads(meta_file.read_text(encoding="utf-8"))
         raw["received"] = set(raw.get("received", []))
-        sess = {
-            "meta": raw,
-            "fh": None,
-            "dirty_chunks": 0,
-            "last_flush": time.monotonic(),
-        }
+        sess = self._new_session_dict(raw)
         self._sessions[upload_id] = sess
         return sess
 
@@ -351,6 +411,13 @@ class ChunkedUploadManager:
             raise ValueError("Invalid filename")
         if size < 0 or chunk_size <= 0:
             raise ValueError("Invalid size or chunk_size")
+        if (
+            sys.platform == "win32"
+            and win_native is not None
+            and size >= win_native.FAT32_MAX_BYTES
+            and win_native.get_volume_filesystem(target_dir) == "FAT32"
+        ):
+            raise ValueError("FAT32 drive max file size is 4 GB — choose an NTFS/exFAT folder")
 
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
         rel_norm = str(target_dir.relative_to(self.root_dir)).replace("\\", "/")
@@ -391,12 +458,7 @@ class ChunkedUploadManager:
                         _set_ntfs_sparse(pf, True)
                     rec = set(meta.get("received", []))
                     meta["received"] = rec
-                    self._sessions[upload_id] = {
-                        "meta": meta,
-                        "fh": None,
-                        "dirty_chunks": 0,
-                        "last_flush": time.monotonic(),
-                    }
+                    self._sessions[upload_id] = self._new_session_dict(meta)
                     return {
                         "upload_id": upload_id,
                         "chunk_size": chunk_size,
@@ -404,12 +466,8 @@ class ChunkedUploadManager:
                         "received": sorted(rec),
                     }
 
-            if sess is not None and sess.get("fh") is not None:
-                try:
-                    sess["fh"].close()
-                except OSError:
-                    pass
-                sess["fh"] = None
+            if sess is not None:
+                self._stop_writer(sess)
 
             # Mark .part sparse on NTFS (<1ms init; avoids CPython _chsize_s zero-fill and out-of-order gap stalls)
             with open(part_file, "wb") as pf:
@@ -424,12 +482,7 @@ class ChunkedUploadManager:
                 "total_chunks": total_chunks,
                 "received": set(),
             }
-            self._sessions[upload_id] = {
-                "meta": meta,
-                "fh": None,
-                "dirty_chunks": 0,
-                "last_flush": time.monotonic(),
-            }
+            self._sessions[upload_id] = self._new_session_dict(meta)
             self._flush_meta(meta_file, meta)
             return {
                 "upload_id": upload_id,
@@ -442,9 +495,11 @@ class ChunkedUploadManager:
         if not upload_id.isalnum() or len(upload_id) != 16:
             raise ValueError("Invalid upload_id")
 
-        # Per-upload lock wraps only the SSD seek+write (~1-3ms) on a persistent handle; socket reads run fully parallel.
         with self._lock_for(upload_id):
             sess = self._load_session(upload_id)
+            fatal = sess.get("fatal_error")
+            if fatal is not None:
+                raise fatal
             meta = sess["meta"]
             total_chunks = meta["total_chunks"]
             chunk_size = meta["chunk_size"]
@@ -460,13 +515,24 @@ class ChunkedUploadManager:
                     f"got offset={offset} len={len(data)}"
                 )
 
-            fh = sess.get("fh")
-            if fh is None or fh.closed:
-                fh = open(self._part_path(upload_id), "r+b", buffering=0)
-                sess["fh"] = fh
-            fh.seek(offset)
-            fh.write(data)
+            q = self._ensure_writer(upload_id, sess)
 
+        # Release per-upload lock BEFORE enqueueing so HTTP workers and disk writer overlap with backpressure.
+        while True:
+            fatal = sess.get("fatal_error")
+            if fatal is not None:
+                raise fatal
+            try:
+                q.put((offset, data), timeout=0.2)
+                break
+            except queue.Full:
+                continue
+
+        with self._lock_for(upload_id):
+            fatal = sess.get("fatal_error")
+            if fatal is not None:
+                raise fatal
+            meta = sess["meta"]
             received = meta["received"]
             received.add(index)
             sess["dirty_chunks"] += 1
@@ -498,12 +564,10 @@ class ChunkedUploadManager:
                 raise ValueError(
                     f"Incomplete upload: {len(received)}/{total_chunks} chunks received"
                 )
-            fh = sess.get("fh")
-            if fh is not None:
-                try:
-                    fh.close()
-                finally:
-                    sess["fh"] = None
+            self._stop_writer(sess)
+            fatal = sess.get("fatal_error")
+            if fatal is not None:
+                raise fatal
 
             actual_size = part_file.stat().st_size
             if actual_size != expected_size:

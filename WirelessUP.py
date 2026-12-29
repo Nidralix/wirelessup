@@ -144,6 +144,7 @@ class AppState:
     active_patch_tag: str = ""
     staged_patch_tag: str = ""
     active_legacy_uploads: int = 0
+    wake_lock: win_native.WakeLockController | None = None
     on_notify: Callable[[str, str], None] | None = None
     on_request_exit: Callable[[], None] | None = None
 
@@ -452,17 +453,22 @@ class FastThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def server_bind(self):
+        # Set buffer hints on the listening socket BEFORE listen()/accept()
+        # so accepted Windows sockets preserve OS Dynamic TCP Auto-Tuning.
+        for opt in (socket.SO_RCVBUF, socket.SO_SNDBUF):
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, opt, SOCKET_BUF_SIZE)
+            except OSError:
+                pass
+        super().server_bind()
+
     def get_request(self):
         conn, addr = super().get_request()
         try:
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except OSError:
             pass
-        for opt in (socket.SO_RCVBUF, socket.SO_SNDBUF):
-            try:
-                conn.setsockopt(socket.SOL_SOCKET, opt, SOCKET_BUF_SIZE)
-            except OSError:
-                pass
         return conn, addr
 
 
@@ -1608,6 +1614,9 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
 
         buf = bytearray(min(STREAM_BUF_SIZE, length))
         mv = memoryview(buf)
+        wl_tok = f"dl:{threading.get_ident()}" if (self.state.wake_lock and size >= 16 * 1024 * 1024) else ""
+        if wl_tok and self.state.wake_lock is not None:
+            self.state.wake_lock.acquire(wl_tok)
         try:
             with open(target, "rb", buffering=SOCKET_BUF_SIZE) as f:
                 f.seek(start)
@@ -1621,6 +1630,9 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
                     left -= n
         except (OSError, ConnectionError):
             self.close_connection = True
+        finally:
+            if wl_tok and self.state.wake_lock is not None:
+                self.state.wake_lock.release(wl_tok)
 
     def _handle_sse(self):
         self.close_connection = True
@@ -1664,6 +1676,8 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         except (ValueError, OSError) as e:
             self._json_error(400, str(e))
             return
+        if self.state.wake_lock is not None and res.get("upload_id"):
+            self.state.wake_lock.acquire(f"ul:{res['upload_id']}")
         self._json_response(res)
 
     def _handle_upload_chunk(self, query: dict):
@@ -1695,11 +1709,15 @@ class WirelessUPHandler(BaseHTTPRequestHandler):
         if not body or not body.get("upload_id"):
             self._json_error(400, "Missing upload_id", close=True)
             return
+        uid = str(body["upload_id"])
         try:
-            res = self.state.uploads.complete_upload(str(body["upload_id"]))
+            res = self.state.uploads.complete_upload(uid)
         except (ValueError, OSError) as e:
             self._json_error(400, str(e))
             return
+        finally:
+            if self.state.wake_lock is not None:
+                self.state.wake_lock.release(f"ul:{uid}")
         self.state.events.publish("files_changed", {"saved": res["saved"]})
         rel_dir = res.get("rel_path") or ""
         rel_file = f"{rel_dir}/{res['saved']}" if rel_dir else res["saved"]
@@ -2025,6 +2043,7 @@ def create_server(
         active_patch_tag=active_tag,
         staged_patch_tag=staged_tag,
         updater=None,
+        wake_lock=win_native.WakeLockController(),
         ui_html=ui_html_override if ui_html_override is not None else load_ui_html(),
     )
     state.updater = updater.VersionManager(state.effective_version())
@@ -2325,6 +2344,8 @@ def start_server():
         server.server_close()
     finally:
         state.uploads.close_all()
+        if state.wake_lock is not None:
+            state.wake_lock.stop()
         usb_mon.stop()
         clip_mon.stop()
         disc.stop()

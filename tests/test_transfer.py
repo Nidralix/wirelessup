@@ -256,6 +256,47 @@ class TestTransferCore(unittest.TestCase):
             info = zf.getinfo("notes.txt")
             self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
 
+    def test_async_writer_concurrent_out_of_order_chunks_exact_bytes(self):
+        import concurrent.futures
+        mgr = transfer.ChunkedUploadManager(self.root)
+        try:
+            chunk_sz = 64 * 1024
+            count = 12
+            total_sz = chunk_sz * count
+            init = mgr.init_upload("", "async_test.bin", total_sz, 1700000011, chunk_size=chunk_sz)
+            uid = init["upload_id"]
+            order = list(reversed(range(count)))
+
+            def send_one(idx: int) -> None:
+                data = bytearray([idx % 251]) * chunk_sz
+                mgr.write_chunk(uid, idx, idx * chunk_sz, memoryview(data))
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+                list(ex.map(send_one, order))
+
+            done = mgr.complete_upload(uid)
+            out = (self.root / done["saved"]).read_bytes()
+            self.assertEqual(len(out), total_sz)
+            for idx in range(count):
+                seg = out[idx * chunk_sz : (idx + 1) * chunk_sz]
+                self.assertEqual(seg, bytes([idx % 251]) * chunk_sz)
+        finally:
+            mgr.close_all()
+
+    def test_init_upload_rejects_fat32_4gb_plus(self):
+        from unittest import mock
+        mgr = transfer.ChunkedUploadManager(self.root)
+        try:
+            with (
+                mock.patch.object(transfer.sys, "platform", "win32"),
+                mock.patch.object(transfer.win_native, "get_volume_filesystem", return_value="FAT32"),
+            ):
+                with self.assertRaises(ValueError) as ctx:
+                    mgr.init_upload("", "huge.iso", 4 * 1024 * 1024 * 1024, 1, chunk_size=8 * 1024 * 1024)
+            self.assertIn("FAT32", str(ctx.exception))
+        finally:
+            mgr.close_all()
+
 
 if __name__ == "__main__":
     unittest.main()

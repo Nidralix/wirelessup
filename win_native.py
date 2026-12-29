@@ -8,6 +8,7 @@ import os
 import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import webbrowser
@@ -788,3 +789,148 @@ def execute_remote_action(action: str) -> bool:
         _user32.PostMessageW.restype = wintypes.BOOL
         return bool(_user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2))
     return False
+
+
+FAT32_MAX_BYTES = (4 * 1024 * 1024 * 1024) - 1
+_FSCTL_SET_SPARSE = 0x000900C4
+_ES_CONTINUOUS = 0x80000000
+_ES_SYSTEM_REQUIRED = 0x00000001
+
+if _IS_WIN:
+    _kernel32.DeviceIoControl.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
+    ]
+    _kernel32.DeviceIoControl.restype = wintypes.BOOL
+    _kernel32.GetVolumeInformationW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.POINTER(wintypes.DWORD),
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+    ]
+    _kernel32.GetVolumeInformationW.restype = wintypes.BOOL
+    _kernel32.SetThreadExecutionState.argtypes = [wintypes.DWORD]
+    _kernel32.SetThreadExecutionState.restype = wintypes.DWORD
+
+
+def get_volume_filesystem(path: Path) -> str:
+    """Return uppercase volume filesystem name (e.g. 'NTFS', 'FAT32', 'EXFAT') or '' on error."""
+    if not _IS_WIN:
+        return ""
+    try:
+        anchor = Path(path).resolve().anchor
+        if not anchor:
+            return ""
+        fs_buf = ctypes.create_unicode_buffer(64)
+        ok = _kernel32.GetVolumeInformationW(
+            anchor, None, 0, None, None, None, fs_buf, len(fs_buf)
+        )
+        return fs_buf.value.strip().upper() if ok else ""
+    except Exception:
+        return ""
+
+
+def set_ntfs_sparse(fh, enable: bool = True) -> bool:
+    """Toggle NTFS sparse attribute with 64-bit-safe DeviceIoControl HANDLE typing."""
+    if not _IS_WIN:
+        return False
+    try:
+        import msvcrt
+
+        handle = wintypes.HANDLE(msvcrt.get_osfhandle(fh.fileno()))
+        flag = ctypes.c_ubyte(1 if enable else 0)
+        returned = wintypes.DWORD(0)
+        return bool(
+            _kernel32.DeviceIoControl(
+                handle,
+                _FSCTL_SET_SPARSE,
+                ctypes.byref(flag),
+                1,
+                None,
+                0,
+                ctypes.byref(returned),
+                None,
+            )
+        )
+    except Exception:
+        return False
+
+
+class WakeLockController:
+    """Ref-counted Windows ES_SYSTEM_REQUIRED keep-awake controller for large transfers."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._tokens: set[str] = set()
+        self._changed = threading.Event()
+        self._stop = False
+        self._thread: threading.Thread | None = None
+        if _IS_WIN:
+            self._thread = threading.Thread(target=self._loop, daemon=True, name="wup-wakelock")
+            self._thread.start()
+
+    def acquire(self, token: str) -> None:
+        with self._lock:
+            was_active = bool(self._tokens)
+            self._tokens.add(token)
+            if not was_active:
+                self._changed.set()
+
+    def release(self, token: str) -> None:
+        with self._lock:
+            was_active = bool(self._tokens)
+            self._tokens.discard(token)
+            if was_active and not self._tokens:
+                self._changed.set()
+
+    def is_active(self) -> bool:
+        with self._lock:
+            return bool(self._tokens)
+
+    def stop(self) -> None:
+        with self._lock:
+            self._stop = True
+            self._tokens.clear()
+            self._changed.set()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=1.0)
+
+    def _loop(self) -> None:
+        holding = False
+        try:
+            while True:
+                self._changed.wait(timeout=30.0)
+                self._changed.clear()
+                with self._lock:
+                    should_stop = self._stop
+                    want_hold = bool(self._tokens) and not should_stop
+                if want_hold:
+                    try:
+                        _kernel32.SetThreadExecutionState(_ES_CONTINUOUS | _ES_SYSTEM_REQUIRED)
+                        holding = True
+                    except Exception:
+                        pass
+                elif holding:
+                    try:
+                        _kernel32.SetThreadExecutionState(_ES_CONTINUOUS)
+                    except Exception:
+                        pass
+                    holding = False
+                if should_stop:
+                    break
+        finally:
+            if holding:
+                try:
+                    _kernel32.SetThreadExecutionState(_ES_CONTINUOUS)
+                except Exception:
+                    pass
