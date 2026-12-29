@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * Native Interactive Spotlight Walkthrough (Coachmark Tour) overlay:
  * - Dimmed scrim with transparent rounded cutout around active target
- * - Double glow emerald border (#34D399)
+ * - Double glow warm amber border (#E5A93C)
  * - Dynamic 90-degree orthogonal elbow connector arrow + anchor dot
  * - Dark floating popover card with Step X / N badge, pill progress dots, Skip / Back / Next(Done)
  * - Auto-switches Android tab and auto-expands collapsed > accordion, awaiting double view.post()
@@ -35,19 +35,19 @@ import java.util.List;
  * NOTE: Zero anonymous inner classes and zero private inner classes (JDK 26 + d8 R8 safety).
  */
 public final class SpotlightTourOverlay extends FrameLayout {
-    private static final int C_SCRIM = 0xBD060608;
-    private static final int C_CARD = Color.parseColor("#141418");
-    private static final int C_BTN = Color.parseColor("#1C1C22");
-    private static final int C_BORDER = Color.parseColor("#26262E");
-    private static final int C_TEXT = Color.parseColor("#ECECEF");
-    private static final int C_MUTED = Color.parseColor("#8B8B96");
-    private static final int C_PRIMARY = Color.parseColor("#F4F4F6");
-    private static final int C_BG = Color.parseColor("#0E0E10");
-    private static final int C_OK = Color.parseColor("#34D399");
-    private static final int C_OK_HALO = 0x4534D399;
-    private static final int C_OK_BADGE_BG = 0x2234D399;
-    private static final int C_OK_STROKE = 0x6634D399;
-    private static final int C_DOT_OFF = Color.parseColor("#3F3F46");
+    private static final int C_SCRIM = 0xB806080C;
+    private static final int C_CARD = Color.parseColor("#14171F");
+    private static final int C_BTN = Color.parseColor("#1F2430");
+    private static final int C_BORDER = 0x1AFFFFFF;
+    private static final int C_TEXT = Color.parseColor("#F3F4F6");
+    private static final int C_MUTED = Color.parseColor("#8B93A7");
+    private static final int C_PRIMARY = Color.parseColor("#F3F4F6");
+    private static final int C_BG = Color.parseColor("#0D0F13");
+    private static final int C_OK = Color.parseColor("#E5A93C");
+    private static final int C_OK_HALO = 0x45E5A93C;
+    private static final int C_OK_BADGE_BG = 0x22E5A93C;
+    private static final int C_OK_STROKE = 0x66E5A93C;
+    private static final int C_DOT_OFF = Color.parseColor("#394052");
 
     static final class TourStep {
         final View target;
